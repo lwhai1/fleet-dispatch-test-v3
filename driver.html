@@ -331,9 +331,6 @@
       return (state?.drivers || []).find(d => String(d.email || '').trim().toLowerCase() === norm) || null;
     }
 
-    // 司机端“最近订单”排序规则：
-    // 仅看名下未完成订单（ASSIGNED / IN_PROGRESS），按计划出发时间升序取最早/最近的一条
-    // （如早晨常规接人完成后，原本显示下午常规送人；若此时新增出发时间早于下午常规送人的临时单，则只看该临时单）
     function getDriverNearestOrder(driverId) {
       const mine = (state?.orders || []).filter(
         o => o.assignedDriverId === driverId && o.status !== 'COMPLETED'
@@ -489,7 +486,6 @@
       `;
     }
 
-    // 司机邮箱登录 + 首次登录设置自己的密码
     document.getElementById('driverAuthForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('dAuthError');
@@ -498,66 +494,83 @@
       if (!ensureFirebaseReady()) return;
 
       const email = document.getElementById('dEmail').value.trim().toLowerCase();
-      state = await loadCloudState();
-      const drv = findDriverByEmail(email);
+      const pwd = document.getElementById('dPassword').value;
+      const firstBox = document.getElementById('firstTimePwdGroup');
+      const isSettingFirstPwd = firstBox.style.display !== 'none';
 
-      if (!drv) {
-        errEl.textContent = '该邮箱未录入司机白名单，请联系调度员添加。';
-        return;
-      }
-      if (drv.active === false) {
-        errEl.textContent = '该司机账号已停用，请联系调度员。';
-        return;
-      }
+      btn.disabled = true;
+      btn.textContent = '验证中...';
+      try {
+        if (!isSettingFirstPwd && pwd) {
+          // 已有密码的司机先认证登录，再读取数据库校验白名单与启用状态
+          const cred = await auth.signInWithEmailAndPassword(email, pwd);
+          const signedEmail = (cred.user?.email || email).trim().toLowerCase();
+          state = await loadCloudState();
+          const drv = findDriverByEmail(signedEmail);
+          if (!drv) {
+            await auth.signOut();
+            errEl.textContent = '该邮箱未录入司机白名单，请联系调度员添加。';
+            return;
+          }
+          if (drv.active === false) {
+            await auth.signOut();
+            errEl.textContent = '该司机账号已停用，请联系调度员。';
+            return;
+          }
+          if (!drv.passwordSet) {
+            drv.passwordSet = true;
+            await saveCloudState('已登录司机端');
+          }
+          return;
+        }
 
-      // 首次登录未设置密码：展开设置新密码与确认密码
-      const isFirstSetup = !drv.passwordSet;
-      if (isFirstSetup) {
-        const firstBox = document.getElementById('firstTimePwdGroup');
-        if (firstBox.style.display === 'none') {
+        // 若未输入密码或处于首次设密阶段，先尝试登录或检查是否首次设密
+        if (!isSettingFirstPwd) {
+          errEl.textContent = '请输入密码；若为白名单首次登录且尚未设密，请点击下方“首次登录设置密码”。';
           firstBox.style.display = 'block';
           document.getElementById('existingPwdGroup').style.display = 'none';
           btn.textContent = '设置密码并登录';
-          errEl.textContent = '检测到首次使用该邮箱登录，请设置并确认您的密码。';
           return;
         }
+
         const p1 = document.getElementById('dNewPwd').value;
         const p2 = document.getElementById('dConfirmPwd').value;
         if (p1.length < 6) return (errEl.textContent = '密码至少需要 6 位字符。');
         if (p1 !== p2) return (errEl.textContent = '两次输入的密码不一致。');
 
-        btn.disabled = true;
         btn.textContent = '设置中...';
         try {
           await auth.createUserWithEmailAndPassword(email, p1);
+          state = await loadCloudState();
+          const drv = findDriverByEmail(email);
+          if (!drv || drv.active === false) {
+            await auth.signOut();
+            errEl.textContent = '该邮箱不在已启用的司机白名单中。';
+            return;
+          }
           drv.passwordSet = true;
           await saveCloudState('密码设置成功，已登录司机端');
-        } catch (err) {
-          if (err?.code === 'auth/email-already-in-use') {
+        } catch (createErr) {
+          if (createErr?.code === 'auth/email-already-in-use') {
             await auth.signInWithEmailAndPassword(email, p1);
+            state = await loadCloudState();
+            const drv = findDriverByEmail(email);
+            if (!drv || drv.active === false) {
+              await auth.signOut();
+              errEl.textContent = '该邮箱不在已启用的司机白名单中。';
+              return;
+            }
             drv.passwordSet = true;
             await saveCloudState('已登录司机端');
           } else {
-            errEl.textContent = '设置密码失败：' + (err?.code || '认证错误');
+            errEl.textContent = '设置密码失败：' + (createErr?.code || createErr?.message || '认证错误');
           }
-        } finally {
-          btn.disabled = false;
-          btn.textContent = '设置密码并登录';
         }
-        return;
-      }
-
-      const pwd = document.getElementById('dPassword').value;
-      if (!pwd) return (errEl.textContent = '请输入登录密码。');
-      btn.disabled = true;
-      btn.textContent = '登录中...';
-      try {
-        await auth.signInWithEmailAndPassword(email, pwd);
       } catch (err) {
-        errEl.textContent = '登录失败：邮箱或密码错误（' + (err?.code || '认证错误') + '）。';
+        errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || err?.message || '认证错误') + '）。';
       } finally {
         btn.disabled = false;
-        btn.textContent = '下一步 / 登录';
+        btn.textContent = firstBox.style.display !== 'none' ? '设置密码并登录' : '下一步 / 登录';
       }
     });
 
@@ -594,7 +607,17 @@
           document.getElementById('driverAuthScreen').style.display = 'flex';
           return;
         }
-        state = await loadCloudState();
+        try {
+          state = await loadCloudState();
+        } catch (err) {
+          await auth.signOut();
+          document.getElementById('driverAppShell').style.display = 'none';
+          document.getElementById('driverAuthScreen').style.display = 'flex';
+          document.getElementById('dAuthError').textContent =
+            '读取云端数据失败（' + (err?.code || err?.message || '错误') + '）。';
+          return;
+        }
+
         const drv = findDriverByEmail(user.email);
         if (!drv || drv.active === false) {
           await auth.signOut();

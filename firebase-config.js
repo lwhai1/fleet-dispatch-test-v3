@@ -1,13 +1,13 @@
 // 调度系统测试版 · 独立 Firebase 配置与初始化数据
 // 请替换为新建 Firebase 测试项目的真实 Web 应用配置
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCDoyuMK5fAjlrsFq1OcNaXsSPMmlr70SE",
-  authDomain: "fleet-dispatch-test-v3.firebaseapp.com",
+  apiKey: "YOUR_TEST_FIREBASE_API_KEY",
+  authDomain: "YOUR_TEST_PROJECT_ID.firebaseapp.com",
   databaseURL: "https://fleet-dispatch-test-v3-default-rtdb.firebaseio.com/",
-  projectId: "fleet-dispatch-test-v3",
-  storageBucket: "fleet-dispatch-test-v3.firebasestorage.app",
-  messagingSenderId: "520618259514",
-  appId: "1:520618259514:web:6e61aecab0d43b9abeb103"
+  projectId: "YOUR_TEST_PROJECT_ID",
+  storageBucket: "YOUR_TEST_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
 
 // 50 个常用目的地点预设（支持搜索与下拉选择，选中后自动填充详细地址）
@@ -75,7 +75,7 @@ window.FleetTestSync = {
   DEFAULT_STATE: {
     vehicles: ["1号车", "2号车", "3号车", "4号车", "5号车", "6号车"],
     admins: [
-      { id: "adm-1", name: "系统管理员", email: "admin@test-dispatch.local", active: true }
+      { id: "adm-1", name: "系统管理员", email: "lwhai1@gmail.com", active: true }
     ],
     drivers: [
       { id: "d1", name: "陈师傅", email: "driver1@test-dispatch.local", active: true, passwordSet: false },
@@ -87,7 +87,7 @@ window.FleetTestSync = {
       {
         id: "reg-1",
         lineName: "晨间接人线路",
-        tripType: "pickup", // pickup: 常规接人 (17:00后自动推次日); dropoff: 常规送人 (12:00后自动推当日)
+        tripType: "pickup",
         vehicleNo: "1号车",
         assignedDriverId: "d1",
         dispatchDate: "",
@@ -109,7 +109,6 @@ window.FleetTestSync = {
         stops: []
       }
     ],
-    // 所有订单持久化留存（常规单、临时单、进行中、已完成）
     orders: [],
     autoPushLog: {},
     notificationSeq: 0,

@@ -308,7 +308,7 @@
       <form id="dispatcherLoginForm">
         <div class="form-group">
           <label for="loginEmail">管理员邮箱</label>
-          <input class="input" type="email" id="loginEmail" required autocomplete="username" placeholder="admin@test-dispatch.local" />
+          <input class="input" type="email" id="loginEmail" required autocomplete="username" placeholder="lwhai1@gmail.com" />
         </div>
         <div class="form-group">
           <label for="loginPassword">登录密码</label>
@@ -589,7 +589,7 @@
     let state = null;
     let currentUser = null;
     let draggedMemberId = null;
-    let draftStops = []; // [{ memberId, name, phone, pickedUp:false, mealDelivered:false, updatedAt:'' }]
+    let draftStops = [];
     let expandedRegularIds = new Set();
     let isSubscribed = false;
     let autoPushRunning = false;
@@ -633,7 +633,7 @@
       const base = JSON.parse(JSON.stringify(SYNC.DEFAULT_STATE || {}));
       const today = getDateStrOffset(0);
       base.vehicles = base.vehicles || ['1号车', '2号车', '3号车', '4号车'];
-      base.admins = base.admins || [{ id: 'adm-1', name: '系统管理员', email: 'admin@test-dispatch.local', active: true }];
+      base.admins = base.admins || [{ id: 'adm-1', name: '系统管理员', email: 'lwhai1@gmail.com', active: true }];
       base.drivers = base.drivers || [];
       base.members = base.members || [];
       base.regularRoutes = (base.regularRoutes || []).map(r => ({ ...r, dispatchDate: r.dispatchDate || today, stops: r.stops || [] }));
@@ -685,8 +685,6 @@
       if (toastMsg) showToast(toastMsg);
     }
 
-    // 常规接送自动推送规则：
-    // 17:00 后自动推送常规接人订单（日期为次日）；12:00 后自动推送常规送人订单（日期为当日）
     async function runAutoRegularPushIfDue(silent = true) {
       if (!state || autoPushRunning) return false;
       autoPushRunning = true;
@@ -721,7 +719,7 @@
               destinationAddress: reg.destinationAddress || '',
               vehicleNo: reg.vehicleNo || '',
               assignedDriverId: reg.assignedDriverId || '',
-              status: 'ASSIGNED', // ASSIGNED | IN_PROGRESS | COMPLETED
+              status: 'ASSIGNED',
               stops: (reg.stops || []).map(s => ({
                 memberId: s.memberId,
                 name: s.name,
@@ -890,10 +888,9 @@
       renderMemberPool();
     }
 
-    // 占用判定：订单未完成（ASSIGNED 或 IN_PROGRESS）且已指派车辆/司机，即视为占用
     function getOccupiedResources(excludeOrderId = '') {
-      const busyVehicles = new Map(); // vehicleNo -> { orderId, lineName, status }
-      const busyDrivers = new Map();  // driverId -> { orderId, lineName, status }
+      const busyVehicles = new Map();
+      const busyDrivers = new Map();
       (state.orders || []).forEach(o => {
         if (o.status === 'COMPLETED') return;
         if (excludeOrderId && o.id === excludeOrderId) return;
@@ -904,7 +901,7 @@
     }
 
     function renderFleetStatusStrip() {
-      const { busyVehicles, busyDrivers } = getOccupiedResources();
+      const { busyVehicles } = getOccupiedResources();
       const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
       const vChips = (state.vehicles || []).map(v => {
         const ord = busyVehicles.get(v);
@@ -917,7 +914,6 @@
       document.getElementById('fleetStatusStrip').innerHTML = `<strong style="margin-right:4px;">车辆实时状态：</strong>` + vChips;
     }
 
-    // 白名单增删启停
     async function addWhitelistAdmin() {
       const name = document.getElementById('newAdminName').value.trim();
       const email = document.getElementById('newAdminEmail').value.trim().toLowerCase();
@@ -1027,7 +1023,6 @@
       ).join('');
     }
 
-    // 常规线路展示（文案去掉“临时”二字，点线路名看详情）
     function toggleRegularDetail(regId) {
       if (expandedRegularIds.has(regId)) expandedRegularIds.delete(regId);
       else expandedRegularIds.add(regId);
@@ -1131,7 +1126,6 @@
       }).join('');
     }
 
-    // 50个常用目的地渲染与自动填充
     function renderDestinationSelect() {
       const kw = (document.getElementById('destSearchInput')?.value || '').trim().toLowerCase();
       const sel = document.getElementById('destSelect');
@@ -1170,7 +1164,6 @@
       }).join('');
     }
 
-    // 拖入或加入临时线路：仅带入“姓名”和“电话”，不带入地址/特殊需求/备注
     function addMemberToDraft(memberId) {
       const m = (state.members || []).find(x => x.id === memberId);
       if (!m) return;
@@ -1309,7 +1302,6 @@
       await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送临时订单并通知司机');
     }
 
-    // 未完成订单或历史/全部订单均可打开修改（改车/改人/改时间/改目的地/增减乘客）
     function openOrderForEdit(orderId) {
       const ord = (state.orders || []).find(o => o.id === orderId);
       if (!ord) return;
@@ -1455,21 +1447,24 @@
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
       const password = document.getElementById('loginPassword').value;
       btn.disabled = true;
-      btn.textContent = '验证中...';
+      btn.textContent = '登录中...';
       try {
-        // 先读取白名单进行角色与状态校验
+        const cred = await auth.signInWithEmailAndPassword(email, password);
+        const signedInEmail = (cred.user?.email || email).trim().toLowerCase();
+
         state = await loadCloudState();
-        if (isDriverEmail(email)) {
+        if (isDriverEmail(signedInEmail)) {
+          await auth.signOut();
           errEl.textContent = '司机账号无权限登录调度员端，请在司机端登录。';
           return;
         }
-        if (!isActiveAdminEmail(email)) {
+        if (!isActiveAdminEmail(signedInEmail)) {
+          await auth.signOut();
           errEl.textContent = '该邮箱不在已启用的管理员白名单中，禁止登录。';
           return;
         }
-        await auth.signInWithEmailAndPassword(email, password);
       } catch (err) {
-        errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || '认证错误') + '）。';
+        errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || err?.message || '认证错误') + '）。';
       } finally {
         btn.disabled = false;
         btn.textContent = '登录调度员端';
@@ -1489,7 +1484,17 @@
           document.getElementById('authScreen').style.display = 'flex';
           return;
         }
-        state = await loadCloudState();
+        try {
+          state = await loadCloudState();
+        } catch (err) {
+          await auth.signOut();
+          document.getElementById('appShell').style.display = 'none';
+          document.getElementById('authScreen').style.display = 'flex';
+          document.getElementById('authErrorText').textContent =
+            '读取云端配置失败，请检查数据库规则或网络（' + (err?.code || err?.message || '错误') + '）。';
+          return;
+        }
+
         const uEmail = (user.email || '').toLowerCase();
         if (isDriverEmail(uEmail) || !isActiveAdminEmail(uEmail)) {
           await auth.signOut();
