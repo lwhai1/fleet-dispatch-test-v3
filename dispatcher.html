@@ -132,7 +132,7 @@
       display: flex;
       flex-direction: column;
       min-height: 280px;
-      max-height: 68vh;
+      max-height: 70vh;
       overflow: hidden;
     }
     .pool-scroll { overflow-y: auto; padding-right: 4px; flex: 1; }
@@ -205,6 +205,7 @@
       border-radius: 5px;
     }
     .member-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .member-route-row { margin-top: 8px; }
     .reg-line-item {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -231,8 +232,12 @@
     .reg-line-detail.open { display: block; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 900px) {
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 720px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
     }
     .drop-zone {
       border: 1.5px dashed #93c5fd;
@@ -256,6 +261,8 @@
       padding: 7px 10px;
       margin-top: 6px;
       font-size: 13px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .order-item {
       border: 1px solid var(--border);
@@ -273,6 +280,24 @@
     .st-assigned { background: #dbeafe; color: #1d4ed8; }
     .st-progress { background: #fef3c7; color: #b45309; }
     .st-done { background: #d1fae5; color: #047857; }
+    .pickup-pill {
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .pickup-yes { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+    .pickup-no { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+    .time-editor-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #e5e7eb;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+      font-size: 12px;
+    }
     .manager-box {
       background: #f9fafb;
       border: 1px solid var(--border);
@@ -380,7 +405,7 @@
           </div>
         </section>
 
-        <!-- 人员卡片池（更大显示空间 + 搜索 + CSV批量导入） -->
+        <!-- 人员卡片池 -->
         <section class="panel pool-panel">
           <h2 class="panel-title">
             <span>人员卡片池</span>
@@ -452,7 +477,7 @@
           <div id="regularRouteEditorList"></div>
         </section>
 
-        <!-- 右侧上方：常规接送线路（可折叠/展开，点线路名看详情，文案无“临时”二字） -->
+        <!-- 右侧上方：常规接送线路 -->
         <section class="panel">
           <div class="collapse-header" onclick="toggleBox('regularSectionBody')">
             <span>▾ 常规接送线路（点击折叠 / 展开 · 点线路名查看详情）</span>
@@ -463,7 +488,7 @@
           </div>
         </section>
 
-        <!-- 右侧下方：新增临时线路 + 50个常用目的地 + 拖拽仅姓名电话 + 发送订单 -->
+        <!-- 右侧下方：新增临时线路 -->
         <section class="panel">
           <h2 class="panel-title">
             <span id="draftFormHeading">新增临时线路</span>
@@ -538,19 +563,19 @@
           </form>
         </section>
 
-        <!-- 未完成订单区（含已指派 / 进行中 · 支持在线修改与换车换人） -->
+        <!-- 未完成订单区 -->
         <section class="panel">
           <h2 class="panel-title">
-            <span>未完成订单（已指派 / 进行中 · 在线修改）</span>
+            <span>未完成订单（已指派 / 进行中 · 实时同步接送与起止时间）</span>
             <span id="activeOrdersCount" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
           </h2>
           <div id="activeOrdersList"></div>
         </section>
 
-        <!-- 历史 / 全部订单档案（常规单 / 临时单 / 已完成订单 · 查询与编辑） -->
+        <!-- 历史 / 全部订单档案（含时间段离线导出 & 开始/结束时间修改） -->
         <section class="panel">
           <h2 class="panel-title">
-            <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询与编辑）</span>
+            <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
           </h2>
           <div class="grid-3" style="margin-bottom:10px;">
             <input class="input input-sm" id="orderFilterKeyword" placeholder="搜线路名/目的地/司机/车辆..." oninput="renderOrderArchive()" />
@@ -565,6 +590,18 @@
               <option value="TEMP">临时订单</option>
               <option value="REGULAR">常规订单</option>
             </select>
+          </div>
+          <div class="grid-4" style="margin-bottom:12px;align-items:end;background:#f9fafb;padding:10px;border-radius:10px;border:1px solid var(--border);">
+            <div>
+              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">导出开始日期</label>
+              <input type="date" class="input input-sm" id="exportStartDate" onchange="renderOrderArchive()" />
+            </div>
+            <div>
+              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">导出结束日期</label>
+              <input type="date" class="input input-sm" id="exportEndDate" onchange="renderOrderArchive()" />
+            </div>
+            <button class="btn btn-success" type="button" onclick="exportOrdersOffline('csv')">⬇ 导出 CSV（Excel）</button>
+            <button class="btn" type="button" onclick="exportOrdersOffline('json')">⬇ 导出 JSON 离线包</button>
           </div>
           <div id="archiveOrdersList"></div>
         </section>
@@ -606,13 +643,35 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(window.__tToast);
-      window.__tToast = setTimeout(() => el.classList.remove('show'), 2300);
+      window.__tToast = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
     function getDateStrOffset(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function isoToLocalInputValue(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function localInputToIso(val) {
+      if (!val) return '';
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toISOString();
+    }
+
+    function formatDisplayTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('zh-CN');
     }
 
     function ensureFirebaseReady() {
@@ -725,12 +784,14 @@
                 name: s.name,
                 phone: s.phone,
                 pickedUp: false,
+                pickedUpAt: '',
                 mealDelivered: false,
                 updatedAt: ''
               })),
               version: 1,
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
+              startedAt: '',
               completedAt: ''
             };
             state.orders.unshift(newOrder);
@@ -1035,10 +1096,11 @@
         const isOpen = expandedRegularIds.has(reg.id);
         const drvName = driverMap.get(reg.assignedDriverId) || '未指定司机';
         const typeLabel = reg.tripType === 'pickup' ? '常规接人（17:00后自动推次日）' : '常规送人（12:00后自动推当日）';
+        const stopNames = (reg.stops || []).map(s => s.name).join('、') || '暂无';
         return `
           <div class="reg-line-item">
             <div class="reg-line-name" onclick="toggleRegularDetail('${escapeAttr(reg.id)}')">
-              <span>${escapeHtml(reg.lineName)}</span>
+              <span>${escapeHtml(reg.lineName)} <span style="font-size:12px;color:var(--muted);font-weight:500;">(${(reg.stops || []).length}人)</span></span>
               <span style="font-size:12px;color:var(--muted);">${isOpen ? '收起详情 ▲' : '点击查看详情 ▼'}</span>
             </div>
             <div class="reg-line-detail ${isOpen ? 'open' : ''}">
@@ -1048,6 +1110,7 @@
               <div><strong>指定车辆：</strong>${escapeHtml(reg.vehicleNo || '未指定车辆')}</div>
               <div><strong>指定司机：</strong>${escapeHtml(drvName)}</div>
               <div><strong>目的地：</strong>${escapeHtml(reg.destinationName || '-')}（${escapeHtml(reg.destinationAddress || '-')}）</div>
+              <div><strong>常规乘客：</strong>${escapeHtml(stopNames)}</div>
             </div>
           </div>
         `;
@@ -1062,12 +1125,16 @@
     }
 
     async function addMemberToRegularRoute(regId, memberId) {
+      if (!regId || !memberId) return;
       const reg = (state.regularRoutes || []).find(r => r.id === regId);
       const m = (state.members || []).find(x => x.id === memberId);
       if (!reg || !m) return;
       reg.stops = reg.stops || [];
+      if (reg.stops.some(s => s.memberId === m.id)) {
+        return showToast(`${m.name} 已在「${reg.lineName}」中`);
+      }
       reg.stops.push({ memberId: m.id, name: m.name, phone: m.phone });
-      await persistState(`已将 ${m.name} 加入 ${reg.lineName}`);
+      await persistState(`已将 ${m.name} 加入常规线路「${reg.lineName}」`);
     }
 
     function renderRegularEditorBox() {
@@ -1175,6 +1242,7 @@
         name: m.name,
         phone: m.phone,
         pickedUp: false,
+        pickedUpAt: '',
         mealDelivered: false,
         updatedAt: ''
       });
@@ -1293,6 +1361,7 @@
           version: 1,
           createdAt: nowIso,
           updatedAt: nowIso,
+          startedAt: '',
           completedAt: ''
         });
       }
@@ -1317,6 +1386,64 @@
       renderDraftStops();
       renderResourceSelectors(ord.id, ord.vehicleNo || '', ord.assignedDriverId || '');
       document.getElementById('tLineName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function saveOrderTimes(orderId) {
+      const ord = (state.orders || []).find(o => o.id === orderId);
+      if (!ord) return;
+      const startInput = document.getElementById(`startTime_${orderId}`)?.value || '';
+      const endInput = document.getElementById(`endTime_${orderId}`)?.value || '';
+      const startIso = localInputToIso(startInput);
+      const endIso = localInputToIso(endInput);
+
+      if (startInput && !startIso) return showToast('订单开始时间格式无效');
+      if (endInput && !endIso) return showToast('订单结束时间格式无效');
+      if (startIso && endIso && new Date(endIso) < new Date(startIso)) {
+        return showToast('订单结束时间不能早于开始时间');
+      }
+
+      ord.startedAt = startIso;
+      ord.completedAt = endIso;
+      if (endIso && ord.status !== 'COMPLETED') {
+        ord.status = 'COMPLETED';
+      } else if (startIso && !endIso && ord.status === 'ASSIGNED') {
+        ord.status = 'IN_PROGRESS';
+      }
+      await persistState(`已更新「${ord.lineName}」的订单起止时间`);
+    }
+
+    function renderStopsStatusChips(order) {
+      const stops = order.stops || [];
+      if (!stops.length) return '';
+      return `
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
+          ${stops.map(s => {
+            const timeTip = s.pickedUp && (s.pickedUpAt || s.updatedAt)
+              ? ` (${new Date(s.pickedUpAt || s.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`
+              : '';
+            return `<span class="pickup-pill ${s.pickedUp ? 'pickup-yes' : 'pickup-no'}">
+              ${s.pickedUp ? '✓ 已接送' : '未接送'} · ${escapeHtml(s.name)}${escapeHtml(timeTip)}
+            </span>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderOrderTimeEditor(order) {
+      const safeId = escapeAttr(order.id);
+      return `
+        <div class="time-editor-box">
+          <div>
+            <label style="display:block;font-size:11px;color:#4b5563;margin-bottom:2px;">订单开始时间</label>
+            <input type="datetime-local" class="input input-sm" id="startTime_${safeId}" value="${escapeAttr(isoToLocalInputValue(order.startedAt))}" />
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;color:#4b5563;margin-bottom:2px;">订单结束时间</label>
+            <input type="datetime-local" class="input input-sm" id="endTime_${safeId}" value="${escapeAttr(isoToLocalInputValue(order.completedAt))}" />
+          </div>
+          <button class="btn btn-primary" type="button" style="padding:6px 10px;font-size:12px;" onclick="saveOrderTimes('${safeId}')">保存起止时间</button>
+        </div>
+      `;
     }
 
     function statusBadgeHtml(status) {
@@ -1349,25 +1476,36 @@
           <div style="font-size:12px;color:var(--muted);margin-top:3px;">
             目的地：${escapeHtml(o.destinationName || '-')}（${escapeHtml(o.destinationAddress || '-')}）
           </div>
+          ${renderStopsStatusChips(o)}
+          ${renderOrderTimeEditor(o)}
         </div>
       `).join('');
     }
 
-    function renderOrderArchive() {
+    function getFilteredArchiveOrders() {
       const kw = (document.getElementById('orderFilterKeyword')?.value || '').trim().toLowerCase();
       const st = document.getElementById('orderFilterStatus')?.value || 'ALL';
       const tp = document.getElementById('orderFilterType')?.value || 'ALL';
-      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const startD = document.getElementById('exportStartDate')?.value || '';
+      const endD = document.getElementById('exportEndDate')?.value || '';
+      const driverMap = new Map((state?.drivers || []).map(d => [d.id, d.name]));
 
-      const filtered = (state.orders || []).filter(o => {
+      return (state?.orders || []).filter(o => {
         if (st !== 'ALL' && o.status !== st) return false;
         if (tp !== 'ALL' && o.orderType !== tp) return false;
+        if (startD && (o.dispatchDate || '') < startD) return false;
+        if (endD && (o.dispatchDate || '') > endD) return false;
         if (kw) {
           const hay = [o.lineName, o.destinationName, o.destinationAddress, o.vehicleNo, driverMap.get(o.assignedDriverId), o.dispatchDate].join(' ').toLowerCase();
           if (!hay.includes(kw)) return false;
         }
         return true;
       });
+    }
+
+    function renderOrderArchive() {
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const filtered = getFilteredArchiveOrders();
 
       if (!filtered.length) {
         document.getElementById('archiveOrdersList').innerHTML = `<div style="color:var(--muted);font-size:13px;">暂无符合条件的订单记录。</div>`;
@@ -1386,10 +1524,83 @@
           </div>
           <div style="font-size:12.5px;margin-top:4px;color:#374151;">
             📅 ${escapeHtml(o.dispatchDate)} ${escapeHtml(o.departureTime)} · 🚗 ${escapeHtml(o.vehicleNo || '-')} · 👨‍✈️ ${escapeHtml(driverMap.get(o.assignedDriverId) || '-')}
-            ${o.completedAt ? ` · 完成于 ${new Date(o.completedAt).toLocaleString('zh-CN')}` : ''}
           </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+            ⏱️ 开始：${escapeHtml(formatDisplayTime(o.startedAt))} · 结束：${escapeHtml(formatDisplayTime(o.completedAt))}
+          </div>
+          ${renderStopsStatusChips(o)}
+          ${renderOrderTimeEditor(o)}
         </div>
       `).join('');
+    }
+
+    function csvCell(val) {
+      const s = String(val ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportOrdersOffline(format = 'csv') {
+      const list = getFilteredArchiveOrders();
+      if (!list.length) {
+        return showToast('当前时间段或筛选条件下没有可导出的订单');
+      }
+      const startD = document.getElementById('exportStartDate')?.value || '全部起始';
+      const endD = document.getElementById('exportEndDate')?.value || '全部截止';
+      const driverMap = new Map((state?.drivers || []).map(d => [d.id, d.name]));
+      const stamp = `${startD}_至_${endD}`.replace(/[^\w\u4e00-\u9fa5-]/g, '_');
+
+      if (format === 'json') {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          range: { startDate: startD || null, endDate: endD || null },
+          total: list.length,
+          orders: list.map(o => ({
+            ...o,
+            driverName: driverMap.get(o.assignedDriverId) || ''
+          }))
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `orders_${stamp}.json`;
+        a.click();
+        showToast(`已导出 ${list.length} 条订单（JSON 离线文件）`);
+        return;
+      }
+
+      const headers = [
+        '订单ID', '类型', '线路名称', '排班日期', '发车时间', '状态',
+        '车辆', '司机', '目的地名称', '详细地址',
+        '订单开始时间', '订单结束时间', '乘客接送明细'
+      ];
+      const rows = list.map(o => {
+        const stopsSummary = (o.stops || [])
+          .map(s => `${s.name}(${s.phone || ''}):${s.pickedUp ? '已接送' : '未接送'}`)
+          .join('；');
+        return [
+          o.id,
+          o.orderType === 'TEMP' ? '临时订单' : '常规订单',
+          o.lineName,
+          o.dispatchDate,
+          o.departureTime,
+          o.status === 'COMPLETED' ? '已完成' : (o.status === 'IN_PROGRESS' ? '进行中' : '已指派'),
+          o.vehicleNo || '',
+          driverMap.get(o.assignedDriverId) || '',
+          o.destinationName || '',
+          o.destinationAddress || '',
+          o.startedAt ? formatDisplayTime(o.startedAt) : '',
+          o.completedAt ? formatDisplayTime(o.completedAt) : '',
+          stopsSummary
+        ].map(csvCell).join(',');
+      });
+      const bom = '\uFEFF';
+      const csvContent = bom + [headers.map(csvCell).join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `orders_${stamp}.csv`;
+      a.click();
+      showToast(`已导出 ${list.length} 条订单（CSV 离线文件）`);
     }
 
     function renderMemberPool() {
@@ -1398,28 +1609,40 @@
       const list = kw
         ? all.filter(m => [m.name, m.phone, m.address, m.specialNeeds, m.notes].join(' ').toLowerCase().includes(kw))
         : all;
+      const routes = state.regularRoutes || [];
       document.getElementById('poolCountText').textContent = `共 ${list.length} / ${all.length} 张`;
       if (!list.length) {
         document.getElementById('memberPoolList').innerHTML = `<div style="padding:14px;text-align:center;color:var(--muted);font-size:12.5px;">暂无匹配会员，可点上方“新建 / 编辑长者卡片”或“批量 CSV 导入”。</div>`;
         return;
       }
-      document.getElementById('memberPoolList').innerHTML = list.map(m => `
-        <div class="member-card" draggable="true"
-          ondragstart="draggedMemberId='${escapeAttr(m.id)}'; event.dataTransfer.setData('text/plain', '${escapeAttr(m.id)}');">
-          <div class="member-head">
-            <span>${escapeHtml(m.name)}</span>
-            <span style="font-size:12px;color:var(--muted);font-weight:400;">${escapeHtml(m.phone)}</span>
+      document.getElementById('memberPoolList').innerHTML = list.map(m => {
+        const routeOpts = routes.map(r =>
+          `<option value="${escapeAttr(r.id)}">${escapeHtml(r.lineName)}</option>`
+        ).join('');
+        return `
+          <div class="member-card" draggable="true"
+            ondragstart="draggedMemberId='${escapeAttr(m.id)}'; event.dataTransfer.setData('text/plain', '${escapeAttr(m.id)}');">
+            <div class="member-head">
+              <span>${escapeHtml(m.name)}</span>
+              <span style="font-size:12px;color:var(--muted);font-weight:400;">${escapeHtml(m.phone)}</span>
+            </div>
+            ${m.specialNeeds ? `<span class="tag">${escapeHtml(m.specialNeeds)}</span>` : ''}
+            <div class="member-detail">${escapeHtml(m.address || '')}</div>
+            ${m.notes ? `<div class="member-detail" style="color:var(--muted);">备注：${escapeHtml(m.notes)}</div>` : ''}
+            <div class="member-actions">
+              <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}')">加入临时单</button>
+              <button class="btn" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="editMember('${escapeAttr(m.id)}')">编辑</button>
+              <button class="btn btn-danger" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="deleteMember('${escapeAttr(m.id)}')">删除</button>
+            </div>
+            <div class="member-route-row">
+              <select class="select" style="padding:5px 8px;font-size:12px;" onchange="if(this.value){addMemberToRegularRoute(this.value, '${escapeAttr(m.id)}'); this.value='';}">
+                <option value="">加入某条常规线路...</option>
+                ${routeOpts}
+              </select>
+            </div>
           </div>
-          ${m.specialNeeds ? `<span class="tag">${escapeHtml(m.specialNeeds)}</span>` : ''}
-          <div class="member-detail">${escapeHtml(m.address || '')}</div>
-          ${m.notes ? `<div class="member-detail" style="color:var(--muted);">备注：${escapeHtml(m.notes)}</div>` : ''}
-          <div class="member-actions">
-            <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}')">加入临时单</button>
-            <button class="btn" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="editMember('${escapeAttr(m.id)}')">编辑</button>
-            <button class="btn btn-danger" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="deleteMember('${escapeAttr(m.id)}')">删除</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function renderAll() {

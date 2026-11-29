@@ -292,6 +292,13 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    function formatDisplayTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('zh-CN');
+    }
+
     function ensureFirebaseReady() {
       if (auth && db) return true;
       const cfg = (window.FIREBASE_CONFIG || SYNC.FIREBASE_CONFIG || {});
@@ -331,10 +338,6 @@
       return { index: -1, driver: null };
     }
 
-    function findDriverByEmail(email) {
-      return findDriverEntryByEmail(email).driver;
-    }
-
     function findOrderEntryById(orderId) {
       const orders = state?.orders || [];
       for (let i = 0; i < orders.length; i++) {
@@ -370,6 +373,7 @@
         orderObj.assignedDriverEmail = currentDriver.email;
       }
       await dbRef.child(`orders/${orderIndex}`).update(orderObj);
+      await dbRef.child('updatedAt').set(now);
       renderWorkspace();
       if (msg) showToast(msg);
     }
@@ -422,17 +426,20 @@
     async function startOrder(orderId) {
       const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
       if (!ord || ordIdx < 0 || ord.status === 'COMPLETED') return;
+      const now = new Date().toISOString();
       ord.status = 'IN_PROGRESS';
-      await saveDriverOrderNode(ordIdx, ord, '订单已开始（进行中）');
+      if (!ord.startedAt) ord.startedAt = now;
+      await saveDriverOrderNode(ordIdx, ord, '订单已开始（进行中），已记录开始时间');
     }
 
     async function completeOrder(orderId) {
       const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
       if (!ord || ordIdx < 0) return;
       const now = new Date().toISOString();
+      if (!ord.startedAt) ord.startedAt = ord.createdAt || now;
       ord.status = 'COMPLETED';
       ord.completedAt = now;
-      await saveDriverOrderNode(ordIdx, ord, '订单已完成，车辆与司机已释放为空闲');
+      await saveDriverOrderNode(ordIdx, ord, '订单已完成，已记录起止时间并释放车辆/司机');
     }
 
     async function toggleStopFlag(orderId, stopIdx, field) {
@@ -440,12 +447,18 @@
       if (!ord || ordIdx < 0 || !ord.stops || !ord.stops[stopIdx]) return;
       if (ord.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
       const st = ord.stops[stopIdx];
-      st[field] = !st[field];
+      const nextVal = !st[field];
+      st[field] = nextVal;
       st.updatedAt = new Date().toISOString();
+      if (field === 'pickedUp') {
+        st.pickedUpAt = nextVal ? st.updatedAt : '';
+      }
       await saveDriverOrderNode(
         ordIdx,
         ord,
-        field === 'pickedUp' ? '已更新接送状态' : '已更新送餐状态'
+        field === 'pickedUp'
+          ? (nextVal ? `已确认「${st.name}」已接送，调度端已同步` : `已取消「${st.name}」已接送状态`)
+          : '已更新送餐状态'
       );
     }
 
@@ -462,7 +475,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.email}`;
+        `${currentDriver.name} ·${currentDriver.email}`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -491,16 +504,16 @@
             const navHref = buildNavHref(order.destinationAddress);
             return `
               <div class="stop-card">
-                <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
+                <div class="stop-title">#${idx + 1}${escapeHtml(s.name)}</div>
                 <div class="stop-meta"><strong>电话：</strong>${escapeHtml(s.phone || '-')}</div>
                 <div class="stop-meta"><strong>目的地：</strong>${escapeHtml(order.destinationName || '-')}（${escapeHtml(order.destinationAddress || '-')}）</div>
                 <div class="four-btn-grid">
                   <a class="quick-btn call-btn ${telHref ? '' : 'disabled'}" href="${escapeAttr(telHref || '#')}">📞 一键呼叫</a>
                   <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>
-                  <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'pickedUp')">
+                  <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}',${idx}, 'pickedUp')">
                     ${s.pickedUp ? '✓ 已接送' : '确认已接送'}
                   </button>
-                  <button type="button" class="action-btn ${s.mealDelivered ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'mealDelivered')">
+                  <button type="button" class="action-btn ${s.mealDelivered ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}',${idx}, 'mealDelivered')">
                     ${s.mealDelivered ? '✓ 餐食已送达' : '餐食已送达'}
                   </button>
                 </div>
@@ -513,11 +526,12 @@
 
       workspace.innerHTML = bannerHtml + `
         <div class="route-banner">
-          <div class="route-banner-main">${escapeHtml(order.lineName)}（${typeText} · ${statusText}）</div>
+          <div class="route-banner-main">${escapeHtml(order.lineName)}（${typeText} ·${statusText}）</div>
           <div class="route-banner-sub">车辆：${escapeHtml(order.vehicleNo || '未指定')} · 司机：${escapeHtml(currentDriver.name)}</div>
           <div class="schedule-highlight">
-            📅 日期与发车时间：${escapeHtml(order.dispatchDate)} · ${escapeHtml(order.departureTime)}<br/>
-            📍 目的地：${escapeHtml(order.destinationName || '-')}（${escapeHtml(order.destinationAddress || '-')}）
+            📅 日期与发车时间：${escapeHtml(order.dispatchDate)} ·${escapeHtml(order.departureTime)}<br/>
+            📍 目的地：${escapeHtml(order.destinationName || '-')}（${escapeHtml(order.destinationAddress || '-')}）<br/>
+            ⏱️ 开始时间：${escapeHtml(formatDisplayTime(order.startedAt))} · 结束时间：${escapeHtml(formatDisplayTime(order.completedAt))}
           </div>
         </div>
         ${stopsHtml}
