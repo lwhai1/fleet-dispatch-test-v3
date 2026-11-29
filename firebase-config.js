@@ -1,5 +1,4 @@
-// 调度系统测试版 · 独立 Firebase 配置与初始化数据
-// 请替换为新建 Firebase 测试项目的真实 Web 应用配置
+// 调度系统 · 独立 Firebase 配置与初始化数据
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCDoyuMK5fAjlrsFq1OcNaXsSPMmlr70SE",
   authDomain: "fleet-dispatch-test-v3.firebaseapp.com",
@@ -92,6 +91,8 @@ window.FleetTestSync = {
         assignedDriverId: "d1",
         dispatchDate: "",
         departureTime: "07:30",
+        autoSendEnabled: true,
+        autoSendTime: "17:00",
         destinationName: "休斯敦阳光日间照护中心（西线总点）",
         destinationAddress: "6501 Westline Dr, Houston, TX 77036",
         stops: []
@@ -104,6 +105,8 @@ window.FleetTestSync = {
         assignedDriverId: "d2",
         dispatchDate: "",
         departureTime: "13:00",
+        autoSendEnabled: true,
+        autoSendTime: "12:00",
         destinationName: "晚晴长者公寓",
         destinationAddress: "9889 Bellaire Blvd, Houston, TX 77036",
         stops: []

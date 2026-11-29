@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>司机端 · 测试版</title>
+  <title>司机端</title>
   <style>
     :root {
       --bg: #f3f5f8;
@@ -208,14 +208,14 @@
 <body>
   <div class="auth-overlay" id="driverAuthScreen">
     <div class="auth-card">
-      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">司机端登录（测试版）</h2>
+      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">司机端登录</h2>
       <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
         输入已录入白名单的司机邮箱；若为首次登录，系统将引导您设置自己的密码。
       </p>
       <form id="driverAuthForm">
         <div class="form-group">
           <label for="dEmail">司机登录邮箱</label>
-          <input class="input" type="email" id="dEmail" required autocomplete="username" placeholder="driverchen@gmail.com" />
+          <input class="input" type="email" id="dEmail" required autocomplete="username" placeholder="driver1@test-dispatch.local" />
         </div>
         <div id="existingPwdGroup" class="form-group">
           <label for="dPassword">登录密码</label>
@@ -240,7 +240,7 @@
   <div id="driverAppShell" style="display:none;">
     <header class="topbar">
       <div>
-        <div class="topbar-title">司机端任务清单 <span style="font-size:12px;color:var(--primary);">[测试版]</span></div>
+        <div class="topbar-title">司机端任务清单</div>
         <div class="topbar-sub" id="driverSubInfo">已登录</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
