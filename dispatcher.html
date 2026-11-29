@@ -305,6 +305,13 @@
       padding: 12px;
       margin-bottom: 12px;
     }
+    .new-reg-card {
+      background: #fff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
     .error-text { color: var(--danger); font-size: 12.5px; margin-top: 8px; min-height: 18px; }
     .toast {
       position: fixed;
@@ -468,12 +475,45 @@
           <div id="vehicleManageList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
         </section>
 
-        <!-- 常规线路配置面板 -->
+        <!-- 常规线路配置面板（支持无限新增与编辑） -->
         <section class="manager-box" id="regEditorBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>常规线路参数与自动推送规则（接人 17:00 后推次日 / 送人 12:00 后推当日）</strong>
+            <strong>常规线路管理（支持无限新增/编辑晨间接人、午后送人等线路 · 接人 17:00 推次日 / 送人 12:00 推当日）</strong>
             <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('regEditorBox')">收起</button>
           </div>
+
+          <div class="new-reg-card">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--primary);">+ 新增常规线路（可无限添加）</div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="newRegLineName">线路名称 *</label>
+                <input class="input input-sm" id="newRegLineName" placeholder="例如：晨间接人线路 2 / 午后送人线路 2" />
+              </div>
+              <div class="form-group">
+                <label for="newRegTripType">线路类型</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="newRegTripType">
+                  <option value="pickup">常规接人（17:00后推次日）</option>
+                  <option value="dropoff">常规送人（12:00后推当日）</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="newRegTime">发车时间</label>
+                <input type="time" class="input input-sm" id="newRegTime" value="08:00" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="newRegDestName">目的地点名称</label>
+                <input class="input input-sm" id="newRegDestName" placeholder="例如：休斯敦阳光日间照护中心" />
+              </div>
+              <div class="form-group">
+                <label for="newRegDestAddress">目的详细地址</label>
+                <input class="input input-sm" id="newRegDestAddress" placeholder="例如：6501 Westline Dr, Houston, TX 77036" />
+              </div>
+            </div>
+            <button class="btn btn-primary" type="button" onclick="addRegularRoute()">+ 保存并新增常规线路</button>
+          </div>
+
           <div id="regularRouteEditorList"></div>
         </section>
 
@@ -1117,6 +1157,47 @@
       }).join('');
     }
 
+    async function addRegularRoute() {
+      const nameInput = document.getElementById('newRegLineName');
+      const lineName = nameInput.value.trim();
+      if (!lineName) return showToast('请输入常规线路名称');
+      const tripType = document.getElementById('newRegTripType').value || 'pickup';
+      const departureTime = document.getElementById('newRegTime').value || '08:00';
+      const destinationName = document.getElementById('newRegDestName').value.trim();
+      const destinationAddress = document.getElementById('newRegDestAddress').value.trim();
+
+      state.regularRoutes.push({
+        id: 'reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        lineName,
+        tripType,
+        vehicleNo: state.vehicles[0] || '',
+        assignedDriverId: state.drivers[0]?.id || '',
+        dispatchDate: getDateStrOffset(0),
+        departureTime,
+        destinationName,
+        destinationAddress,
+        stops: []
+      });
+
+      nameInput.value = '';
+      document.getElementById('newRegDestName').value = '';
+      document.getElementById('newRegDestAddress').value = '';
+      await persistState(`已新增常规线路「${lineName}」`);
+    }
+
+    async function deleteRegularRoute(regId) {
+      state.regularRoutes = (state.regularRoutes || []).filter(r => r.id !== regId);
+      expandedRegularIds.delete(regId);
+      await persistState('已删除该常规线路');
+    }
+
+    async function removeMemberFromRegularRoute(regId, stopIdx) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      if (!reg || !reg.stops || !reg.stops[stopIdx]) return;
+      reg.stops.splice(stopIdx, 1);
+      await persistState('已从常规线路移除该乘客');
+    }
+
     async function updateRegularRouteField(regId, field, value) {
       const reg = (state.regularRoutes || []).find(r => r.id === regId);
       if (!reg) return;
@@ -1148,9 +1229,19 @@
         const mOpts = (state.members || []).map(m =>
           `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.phone)})</option>`
         ).join('');
+        const stopsChips = (reg.stops || []).map((s, idx) =>
+          `<span class="chip chip-free" style="display:inline-flex;align-items:center;gap:4px;">
+            ${escapeHtml(s.name)}
+            <button type="button" style="border:none;background:none;color:var(--danger);font-weight:700;cursor:pointer;padding:0 2px;" onclick="removeMemberFromRegularRoute('${escapeAttr(reg.id)}', ${idx})">×</button>
+          </span>`
+        ).join('');
+
         return `
           <div class="order-item" style="background:#fff;">
-            <div style="font-weight:700;margin-bottom:6px;">${escapeHtml(reg.lineName)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <input class="input input-sm" style="font-weight:700;max-width:260px;" value="${escapeAttr(reg.lineName || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'lineName', this.value)" />
+              <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="deleteRegularRoute('${escapeAttr(reg.id)}')">删除线路</button>
+            </div>
             <div class="grid-3">
               <div>
                 <label style="font-size:11.5px;">类型</label>
@@ -1182,11 +1273,21 @@
                 </select>
               </div>
             </div>
-            <div style="margin-top:6px;display:flex;gap:6px;align-items:center;">
-              <select class="select" style="padding:5px 8px;font-size:12px;max-width:260px;" onchange="if(this.value){addMemberToRegularRoute('${escapeAttr(reg.id)}', this.value); this.value='';}">
+            <div class="grid-2" style="margin-top:6px;">
+              <div>
+                <label style="font-size:11.5px;">目的地点名称</label>
+                <input class="input input-sm" value="${escapeAttr(reg.destinationName || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'destinationName', this.value)" />
+              </div>
+              <div>
+                <label style="font-size:11.5px;">目的详细地址</label>
+                <input class="input input-sm" value="${escapeAttr(reg.destinationAddress || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'destinationAddress', this.value)" />
+              </div>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select class="select" style="padding:5px 8px;font-size:12px;max-width:240px;" onchange="if(this.value){addMemberToRegularRoute('${escapeAttr(reg.id)}', this.value); this.value='';}">
                 <option value="">+ 添加常规乘客...</option>${mOpts}
               </select>
-              <span style="font-size:12px;color:var(--muted);">当前乘客：${(reg.stops || []).map(s => escapeHtml(s.name)).join('、') || '无'}</span>
+              ${stopsChips || '<span style="font-size:12px;color:var(--muted);">当前无常规乘客</span>'}
             </div>
           </div>
         `;
