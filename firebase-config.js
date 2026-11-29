@@ -1,32 +1,32 @@
 // 调度系统测试版 · 独立 Firebase 配置与初始化数据
 // 请替换为新建 Firebase 测试项目的真实 Web 应用配置
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_TEST_FIREBASE_API_KEY",
-  authDomain: "YOUR_TEST_PROJECT_ID.firebaseapp.com",
+  apiKey: "AIzaSyCDoyuMK5fAjlrsFq1OcNaXsSPMmlr70SE",
+  authDomain: "fleet-dispatch-test-v3.firebaseapp.com",
   databaseURL: "https://fleet-dispatch-test-v3-default-rtdb.firebaseio.com/",
-  projectId: "YOUR_TEST_PROJECT_ID",
-  storageBucket: "YOUR_TEST_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  projectId: "fleet-dispatch-test-v3",
+  storageBucket: "fleet-dispatch-test-v3.firebasestorage.app",
+  messagingSenderId: "520618259514",
+  appId: "1:520618259514:web:6e61aecab0d43b9abeb103"
 };
 
 // 50 个常用目的地点预设（支持搜索与下拉选择，选中后自动填充详细地址）
 const PRESET_DESTINATIONS_50 = [
   { name: "01. 休斯敦阳光日间照护中心（西线总点）", address: "6501 Westline Dr, Houston, TX 77036" },
-  { name: "02. 美福特需与 ISS 活动中心", address: "6501 Westline Dr, Suite 200, Houston, TX 77036" },
+  { name: "02. 王朝", address: "9600 Bellaire Blvd, Houston, TX 77036" },
   { name: "03. 晚晴长者公寓", address: "9889 Bellaire Blvd, Houston, TX 77036" },
   { name: "04. 丰建伟综合诊所", address: "9180 Bellaire Blvd, Houston, TX 77036" },
   { name: "05. 百利大道医疗中心", address: "10603 Bellaire Blvd, Houston, TX 77072" },
-  { name: "06. 糖城西南专科诊所", address: "1650 Highway 6, Sugar Land, TX 77478" },
-  { name: "07. 凯蒂健康康复中心", address: "21700 Katy Fwy, Katy, TX 77450" },
-  { name: "08. 纪念赫尔曼医疗中心（德州医学中心）", address: "6411 Fannin St, Houston, TX 77030" },
-  { name: "09. 卫理公会医院主院区", address: "6565 Fannin St, Houston, TX 77030" },
-  { name: "10. 贝勒医学院门诊中心", address: "7200 Cambridge St, Houston, TX 77030" },
-  { name: "11. MD 安德森癌症中心主楼", address: "1515 Holcombe Blvd, Houston, TX 77030" },
-  { name: "12. 德州儿童医院医学中心", address: "6621 Fannin St, Houston, TX 77030" },
-  { name: "13. 西南纪念医院", address: "7600 Beechnut St, Houston, TX 77074" },
-  { name: "14. 卫理公会西休斯敦医院", address: "18500 Katy Fwy, Houston, TX 77094" },
-  { name: "15. 卫理公会糖城医院", address: "16655 Southwest Fwy, Sugar Land, TX 77479" },
+  { name: "06. 休斯敦中国人活动中心", address: "5905 Sovereign Dr, Houston, TX 77036" },
+  { name: "07. 美福药局", address: "9889 Bellaire Blvd, Suite 103, Houston, TX 77036" },
+  { name: "08. 美南银行", address: "6901 Corporate Dr, Houston, TX 77036" },
+  { name: "09. 金城银行", address: "9315 Bellaire Blvd, Houston, TX 77036" },
+  { name: "10. 百佳超市", address: "9280 Bellaire Blvd, Houston, TX 77036" },
+  { name: "11. 许旭东医生", address: "9160 Bellaire Blvd, Suite E, Houston, TX 77036" },
+  { name: "12. 姚生坤医生", address: "9440 Bellaire Blvd, Suite 208, Houston, TX 77036" },
+  { name: "13. 山水眼镜", address: "9356 Bellaire Blvd, Houston, TX 77036" },
+  { name: "14. 大通银行", address: "9709 Bellaire Blvd, Houston, TX 77036" },
+  { name: "15. 潘先样医生", address: "9896 Bellaire Blvd, Suite H, Houston, TX 77036" },
   { name: "16. 橡树弯长者居所", address: "2400 Augusta Dr, Houston, TX 77057" },
   { name: "17. 春青长者护理社区", address: "12200 Spring Cypress Rd, Tomball, TX 77377" },
   { name: "18. 翠湖长者生活馆", address: "4500 Bissonnet St, Bellaire, TX 77401" },
