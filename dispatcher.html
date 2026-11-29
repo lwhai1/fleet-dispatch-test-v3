@@ -1113,8 +1113,7 @@
 
     function downloadCsvTemplate() {
       const bom = '\uFEFF';
-      const csv = '姓名,电话,地址,特殊需要,备注
-张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系\n';
+      const csv = '姓名,电话,地址,特殊需要,备注\n张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系\n';
       const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1145,9 +1144,7 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
-      const lines = text.split(/
-?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (!lines.length) return;
       const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^\uFEFF/, ''));
       const startIdx = (firstCols[0]?.includes('姓名') || firstCols[0]?.toLowerCase() === 'name') ? 1 : 0;
