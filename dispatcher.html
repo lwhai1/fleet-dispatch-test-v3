@@ -88,6 +88,7 @@
     }
     .chip-free { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
     .chip-busy { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .chip-route { background: var(--primary-soft); color: var(--primary); border-color: #bfdbfe; }
     .layout {
       max-width: 1440px;
       margin: 14px auto 0;
@@ -206,6 +207,33 @@
     }
     .member-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
     .member-route-row { margin-top: 8px; }
+    .selected-routes-badges {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .selected-route-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .selected-route-tag button {
+      border: none;
+      background: none;
+      color: var(--primary);
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
     .reg-line-item {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -263,6 +291,80 @@
       font-size: 13px;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .route-stop-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 8px;
+    }
+    .route-stop-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .route-stop-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .route-stop-addr {
+      font-size: 12.5px;
+      color: #4b5563;
+      margin-top: 3px;
+    }
+    .route-stop-note {
+      margin-top: 7px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #fff5f5;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .route-stop-meta-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .pill-neutral {
+      background: #f3f4f6;
+      color: #374151;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .icon-step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #374151;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .remove-pill-btn {
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #dc2626;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
     .order-item {
       border: 1px solid var(--border);
@@ -475,10 +577,10 @@
           <div id="vehicleManageList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
         </section>
 
-        <!-- 常规线路配置面板（支持无限新增与编辑） -->
+        <!-- 常规线路配置面板（无目的地点/地址，配指定车辆/司机，支持拖拽或选入会员、排序与移出） -->
         <section class="manager-box" id="regEditorBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>常规线路管理（支持无限新增/编辑晨间接人、午后送人等线路 · 接人 17:00 推次日 / 送人 12:00 推当日）</strong>
+            <strong>常规线路管理（指定车辆与司机 · 可拖入或选入会员 · 按选入先后排序与移出）</strong>
             <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('regEditorBox')">收起</button>
           </div>
 
@@ -503,12 +605,12 @@
             </div>
             <div class="grid-2">
               <div class="form-group">
-                <label for="newRegDestName">目的地点名称</label>
-                <input class="input input-sm" id="newRegDestName" placeholder="例如：休斯敦阳光日间照护中心" />
+                <label for="newRegVehicle">指定车辆</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="newRegVehicle"></select>
               </div>
               <div class="form-group">
-                <label for="newRegDestAddress">目的详细地址</label>
-                <input class="input input-sm" id="newRegDestAddress" placeholder="例如：6501 Westline Dr, Houston, TX 77036" />
+                <label for="newRegDriver">指定司机</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="newRegDriver"></select>
               </div>
             </div>
             <button class="btn btn-primary" type="button" onclick="addRegularRoute()">+ 保存并新增常规线路</button>
@@ -520,7 +622,7 @@
         <!-- 右侧上方：常规接送线路 -->
         <section class="panel">
           <div class="collapse-header" onclick="toggleBox('regularSectionBody')">
-            <span>▾ 常规接送线路（点击折叠 / 展开 · 点线路名查看详情）</span>
+            <span>▾ 常规接送线路（点击折叠 / 展开 · 支持拖入会员、排序与移出）</span>
             <span style="font-size:12px;color:var(--muted);">自动推送：送人 12:00 后 / 接人 17:00 后</span>
           </div>
           <div class="collapse-body" id="regularSectionBody">
@@ -612,7 +714,7 @@
           <div id="activeOrdersList"></div>
         </section>
 
-        <!-- 历史 / 全部订单档案（含时间段离线导出 & 开始/结束时间修改） -->
+        <!-- 历史 / 全部订单档案 -->
         <section class="panel">
           <h2 class="panel-title">
             <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
@@ -735,7 +837,11 @@
       base.admins = base.admins || [{ id: 'adm-1', name: '系统管理员', email: 'lwhai1@gmail.com', active: true }];
       base.drivers = base.drivers || [];
       base.members = base.members || [];
-      base.regularRoutes = (base.regularRoutes || []).map(r => ({ ...r, dispatchDate: r.dispatchDate || today, stops: r.stops || [] }));
+      base.regularRoutes = (base.regularRoutes || []).map(r => ({
+        ...r,
+        dispatchDate: r.dispatchDate || today,
+        stops: r.stops || []
+      }));
       base.orders = base.orders || [];
       base.autoPushLog = base.autoPushLog || {};
       base.notificationSeq = base.notificationSeq || 0;
@@ -793,6 +899,7 @@
         const today = getDateStrOffset(0);
         const tomorrow = getDateStrOffset(1);
         let changed = false;
+        const memberMap = new Map((state.members || []).map(m => [m.id, m]));
 
         for (const reg of (state.regularRoutes || [])) {
           const isPickup = reg.tripType === 'pickup';
@@ -807,6 +914,22 @@
             o => o.orderType === 'REGULAR' && o.regularRouteId === reg.id && o.dispatchDate === targetDate
           );
           if (!alreadyExists) {
+            const mappedStops = (reg.stops || []).map(s => {
+              const mem = memberMap.get(s.memberId);
+              return {
+                memberId: s.memberId,
+                name: s.name || mem?.name || '',
+                phone: s.phone || mem?.phone || '',
+                address: s.address || mem?.address || '',
+                specialNeeds: s.specialNeeds || mem?.specialNeeds || '',
+                notes: s.notes || mem?.notes || '',
+                pickedUp: false,
+                pickedUpAt: '',
+                mealDelivered: false,
+                updatedAt: ''
+              };
+            });
+            const firstStop = mappedStops[0] || {};
             const newOrder = {
               id: 'ord-reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
               orderType: 'REGULAR',
@@ -814,20 +937,12 @@
               lineName: reg.lineName,
               dispatchDate: targetDate,
               departureTime: reg.departureTime || '08:00',
-              destinationName: reg.destinationName || reg.lineName,
-              destinationAddress: reg.destinationAddress || '',
+              destinationName: firstStop.name ? `${firstStop.name}等共${mappedStops.length}站` : reg.lineName,
+              destinationAddress: firstStop.address || '',
               vehicleNo: reg.vehicleNo || '',
               assignedDriverId: reg.assignedDriverId || '',
               status: 'ASSIGNED',
-              stops: (reg.stops || []).map(s => ({
-                memberId: s.memberId,
-                name: s.name,
-                phone: s.phone,
-                pickedUp: false,
-                pickedUpAt: '',
-                mealDelivered: false,
-                updatedAt: ''
-              })),
+              stops: mappedStops,
               version: 1,
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
@@ -1124,6 +1239,76 @@
       ).join('');
     }
 
+    function populateNewRegSelectors() {
+      const vSel = document.getElementById('newRegVehicle');
+      const dSel = document.getElementById('newRegDriver');
+      if (!vSel || !dSel) return;
+      const prevV = vSel.value;
+      const prevD = dSel.value;
+      vSel.innerHTML = `<option value="">-- 指定车辆 --</option>` + (state.vehicles || []).map(v =>
+        `<option value="${escapeAttr(v)}" ${prevV === v ? 'selected' : ''}>${escapeHtml(v)}</option>`
+      ).join('');
+      dSel.innerHTML = `<option value="">-- 指定司机 --</option>` + (state.drivers || []).filter(d => d.active !== false).map(d =>
+        `<option value="${escapeAttr(d.id)}" ${prevD === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
+      ).join('');
+    }
+
+    function getLatestStopStateForMember(regId, memberId) {
+      const matched = (state.orders || [])
+        .filter(o => o.orderType === 'REGULAR' && o.regularRouteId === regId)
+        .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+      for (const ord of matched) {
+        const found = (ord.stops || []).find(s => s.memberId === memberId);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function renderRegularStopCardsHtml(reg, driverMap, memberMap) {
+      const stops = reg.stops || [];
+      const drvName = driverMap.get(reg.assignedDriverId) || '未指定司机';
+      const vehName = reg.vehicleNo || '未指定车辆';
+
+      if (!stops.length) {
+        return `<div style="padding:12px;text-align:center;color:var(--muted);font-size:12.5px;">暂无已选会员，可从左侧会员卡片池拖入或通过下拉框选择加入</div>`;
+      }
+
+      return stops.map((s, idx) => {
+        const mem = memberMap.get(s.memberId) || {};
+        const addr = s.address || mem.address || '未填写地址';
+        const noteText = [mem.specialNeeds, mem.notes, s.specialNeeds, s.notes].filter(Boolean).join('；');
+        const liveStop = getLatestStopStateForMember(reg.id, s.memberId) || s;
+        const pickupText = liveStop.pickedUp ? '已接送' : '待接送';
+        const mealText = liveStop.mealDelivered ? '餐食已送达' : '餐食待送达';
+        const timeStr = (liveStop.updatedAt || s.addedAt)
+          ? new Date(liveStop.updatedAt || s.addedAt).toLocaleTimeString('zh-CN', { hour12: false })
+          : '';
+
+        return `
+          <div class="route-stop-card">
+            <div class="route-stop-top">
+              <div>
+                <div class="route-stop-title">#${idx + 1} ${escapeHtml(s.name || mem.name || '')}</div>
+                <div class="route-stop-addr">${escapeHtml(addr)}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button type="button" class="icon-step-btn" title="上移" onclick="moveRegularStop('${escapeAttr(reg.id)}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" class="icon-step-btn" title="下移" onclick="moveRegularStop('${escapeAttr(reg.id)}', ${idx}, 1)" ${idx === stops.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" class="remove-pill-btn" onclick="removeMemberFromRegularRoute('${escapeAttr(reg.id)}', ${idx})">移出</button>
+              </div>
+            </div>
+            ${noteText ? `<div class="route-stop-note">${escapeHtml(noteText)}</div>` : ''}
+            <div class="route-stop-meta-row">
+              <span class="pill-neutral">${escapeHtml(pickupText)}</span>
+              <span class="pill-neutral">${escapeHtml(mealText)}</span>
+              ${timeStr ? `<span>· ${escapeHtml(timeStr)}</span>` : ''}
+              <span>· 🚗 ${escapeHtml(vehName)} · 👨‍✈️ ${escapeHtml(drvName)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function toggleRegularDetail(regId) {
       if (expandedRegularIds.has(regId)) expandedRegularIds.delete(regId);
       else expandedRegularIds.add(regId);
@@ -1132,11 +1317,16 @@
 
     function renderRegularRoutes() {
       const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const memberMap = new Map((state.members || []).map(m => [m.id, m]));
+      const vList = state.vehicles || [];
+      const dList = (state.drivers || []).filter(d => d.active !== false);
+
       document.getElementById('regularRoutesList').innerHTML = (state.regularRoutes || []).map(reg => {
         const isOpen = expandedRegularIds.has(reg.id);
-        const drvName = driverMap.get(reg.assignedDriverId) || '未指定司机';
         const typeLabel = reg.tripType === 'pickup' ? '常规接人（17:00后自动推次日）' : '常规送人（12:00后自动推当日）';
-        const stopNames = (reg.stops || []).map(s => s.name).join('、') || '暂无';
+        const vOpts = vList.map(v => `<option value="${escapeAttr(v)}" ${reg.vehicleNo === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+        const dOpts = dList.map(d => `<option value="${escapeAttr(d.id)}" ${reg.assignedDriverId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
+
         return `
           <div class="reg-line-item">
             <div class="reg-line-name" onclick="toggleRegularDetail('${escapeAttr(reg.id)}')">
@@ -1144,13 +1334,32 @@
               <span style="font-size:12px;color:var(--muted);">${isOpen ? '收起详情 ▲' : '点击查看详情 ▼'}</span>
             </div>
             <div class="reg-line-detail ${isOpen ? 'open' : ''}">
-              <div><strong>类型：</strong>${escapeHtml(typeLabel)}</div>
-              <div><strong>日期：</strong>${escapeHtml(reg.dispatchDate || getDateStrOffset(0))}</div>
-              <div><strong>发车时间：</strong>${escapeHtml(reg.departureTime || '08:00')}</div>
-              <div><strong>指定车辆：</strong>${escapeHtml(reg.vehicleNo || '未指定车辆')}</div>
-              <div><strong>指定司机：</strong>${escapeHtml(drvName)}</div>
-              <div><strong>目的地：</strong>${escapeHtml(reg.destinationName || '-')}（${escapeHtml(reg.destinationAddress || '-')}）</div>
-              <div><strong>常规乘客：</strong>${escapeHtml(stopNames)}</div>
+              <div style="margin-bottom:6px;color:#4b5563;">
+                <strong>类型：</strong>${escapeHtml(typeLabel)} · <strong>发车时间：</strong>${escapeHtml(reg.departureTime || '08:00')}
+              </div>
+              <div class="grid-2" style="margin-bottom:8px;">
+                <div>
+                  <label style="display:block;font-size:11.5px;color:#374151;margin-bottom:2px;">指定车辆</label>
+                  <select class="select" style="padding:6px 8px;font-size:12.5px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'vehicleNo', this.value)">
+                    <option value="">-- 指定车辆 --</option>${vOpts}
+                  </select>
+                </div>
+                <div>
+                  <label style="display:block;font-size:11.5px;color:#374151;margin-bottom:2px;">指定司机</label>
+                  <select class="select" style="padding:6px 8px;font-size:12.5px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'assignedDriverId', this.value)">
+                    <option value="">-- 指定司机 --</option>${dOpts}
+                  </select>
+                </div>
+              </div>
+              <div class="drop-zone" style="margin:6px 0 0;"
+                ondragover="event.preventDefault(); this.classList.add('drag-over');"
+                ondragleave="this.classList.remove('drag-over');"
+                ondrop="handleDropToRegularRoute(event, '${escapeAttr(reg.id)}')">
+                <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">
+                  按选入先后排序（可拖入会员卡片，或使用右侧 ↑ / ↓ 调整顺序与“移出”）
+                </div>
+                ${renderRegularStopCardsHtml(reg, driverMap, memberMap)}
+              </div>
             </div>
           </div>
         `;
@@ -1163,25 +1372,23 @@
       if (!lineName) return showToast('请输入常规线路名称');
       const tripType = document.getElementById('newRegTripType').value || 'pickup';
       const departureTime = document.getElementById('newRegTime').value || '08:00';
-      const destinationName = document.getElementById('newRegDestName').value.trim();
-      const destinationAddress = document.getElementById('newRegDestAddress').value.trim();
+      const vehicleNo = document.getElementById('newRegVehicle').value || state.vehicles[0] || '';
+      const assignedDriverId = document.getElementById('newRegDriver').value || state.drivers[0]?.id || '';
 
-      state.regularRoutes.push({
+      const created = {
         id: 'reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
         lineName,
         tripType,
-        vehicleNo: state.vehicles[0] || '',
-        assignedDriverId: state.drivers[0]?.id || '',
+        vehicleNo,
+        assignedDriverId,
         dispatchDate: getDateStrOffset(0),
         departureTime,
-        destinationName,
-        destinationAddress,
         stops: []
-      });
+      };
+      state.regularRoutes.push(created);
+      expandedRegularIds.add(created.id);
 
       nameInput.value = '';
-      document.getElementById('newRegDestName').value = '';
-      document.getElementById('newRegDestAddress').value = '';
       await persistState(`已新增常规线路「${lineName}」`);
     }
 
@@ -1195,7 +1402,18 @@
       const reg = (state.regularRoutes || []).find(r => r.id === regId);
       if (!reg || !reg.stops || !reg.stops[stopIdx]) return;
       reg.stops.splice(stopIdx, 1);
-      await persistState('已从常规线路移除该乘客');
+      await persistState('已从常规线路移出该会员');
+    }
+
+    async function moveRegularStop(regId, idx, delta) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      if (!reg || !Array.isArray(reg.stops)) return;
+      const target = idx + delta;
+      if (target < 0 || target >= reg.stops.length) return;
+      const tmp = reg.stops[idx];
+      reg.stops[idx] = reg.stops[target];
+      reg.stops[target] = tmp;
+      await persistState('已调整常规线路会员顺序');
     }
 
     async function updateRegularRouteField(regId, field, value) {
@@ -1214,11 +1432,33 @@
       if (reg.stops.some(s => s.memberId === m.id)) {
         return showToast(`${m.name} 已在「${reg.lineName}」中`);
       }
-      reg.stops.push({ memberId: m.id, name: m.name, phone: m.phone });
+      reg.stops.push({
+        memberId: m.id,
+        name: m.name,
+        phone: m.phone,
+        address: m.address || '',
+        specialNeeds: m.specialNeeds || '',
+        notes: m.notes || '',
+        addedAt: new Date().toISOString()
+      });
+      expandedRegularIds.add(reg.id);
       await persistState(`已将 ${m.name} 加入常规线路「${reg.lineName}」`);
     }
 
+    async function handleDropToRegularRoute(e, regId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const mid = e.dataTransfer?.getData('text/plain') || draggedMemberId;
+      draggedMemberId = null;
+      if (mid && regId) {
+        await addMemberToRegularRoute(regId, mid);
+      }
+    }
+
     function renderRegularEditorBox() {
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const memberMap = new Map((state.members || []).map(m => [m.id, m]));
+
       document.getElementById('regularRouteEditorList').innerHTML = (state.regularRoutes || []).map(reg => {
         const dOpts = (state.drivers || []).map(d =>
           `<option value="${escapeAttr(d.id)}" ${reg.assignedDriverId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
@@ -1228,12 +1468,6 @@
         ).join('');
         const mOpts = (state.members || []).map(m =>
           `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.phone)})</option>`
-        ).join('');
-        const stopsChips = (reg.stops || []).map((s, idx) =>
-          `<span class="chip chip-free" style="display:inline-flex;align-items:center;gap:4px;">
-            ${escapeHtml(s.name)}
-            <button type="button" style="border:none;background:none;color:var(--danger);font-weight:700;cursor:pointer;padding:0 2px;" onclick="removeMemberFromRegularRoute('${escapeAttr(reg.id)}', ${idx})">×</button>
-          </span>`
         ).join('');
 
         return `
@@ -1263,31 +1497,27 @@
               <div>
                 <label style="font-size:11.5px;">指定车辆</label>
                 <select class="select" style="padding:5px 8px;font-size:12px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'vehicleNo', this.value)">
-                  <option value="">未指定</option>${vOpts}
+                  <option value="">-- 指定车辆 --</option>${vOpts}
                 </select>
               </div>
               <div>
                 <label style="font-size:11.5px;">指定司机</label>
                 <select class="select" style="padding:5px 8px;font-size:12px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'assignedDriverId', this.value)">
-                  <option value="">未指定</option>${dOpts}
+                  <option value="">-- 指定司机 --</option>${dOpts}
                 </select>
               </div>
             </div>
-            <div class="grid-2" style="margin-top:6px;">
-              <div>
-                <label style="font-size:11.5px;">目的地点名称</label>
-                <input class="input input-sm" value="${escapeAttr(reg.destinationName || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'destinationName', this.value)" />
+            <div class="drop-zone" style="margin:8px 0 0;"
+              ondragover="event.preventDefault(); this.classList.add('drag-over');"
+              ondragleave="this.classList.remove('drag-over');"
+              ondrop="handleDropToRegularRoute(event, '${escapeAttr(reg.id)}')">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+                <select class="select" style="padding:5px 8px;font-size:12px;max-width:240px;" onchange="if(this.value){addMemberToRegularRoute('${escapeAttr(reg.id)}', this.value); this.value='';}">
+                  <option value="">+ 选择会员加入线路...</option>${mOpts}
+                </select>
+                <span style="font-size:12px;color:var(--muted);">支持直接拖入会员卡片 · 按选入先后排序</span>
               </div>
-              <div>
-                <label style="font-size:11.5px;">目的详细地址</label>
-                <input class="input input-sm" value="${escapeAttr(reg.destinationAddress || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'destinationAddress', this.value)" />
-              </div>
-            </div>
-            <div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <select class="select" style="padding:5px 8px;font-size:12px;max-width:240px;" onchange="if(this.value){addMemberToRegularRoute('${escapeAttr(reg.id)}', this.value); this.value='';}">
-                <option value="">+ 添加常规乘客...</option>${mOpts}
-              </select>
-              ${stopsChips || '<span style="font-size:12px;color:var(--muted);">当前无常规乘客</span>'}
+              ${renderRegularStopCardsHtml(reg, driverMap, memberMap)}
             </div>
           </div>
         `;
@@ -1342,6 +1572,7 @@
         memberId: m.id,
         name: m.name,
         phone: m.phone,
+        address: m.address || '',
         pickedUp: false,
         pickedUpAt: '',
         mealDelivered: false,
@@ -1704,6 +1935,16 @@
       showToast(`已导出 ${list.length} 条订单（CSV 离线文件）`);
     }
 
+    async function removeMemberRouteBadge(regId, memberId) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      if (!reg || !Array.isArray(reg.stops)) return;
+      const beforeLen = reg.stops.length;
+      reg.stops = reg.stops.filter(s => s.memberId !== memberId);
+      if (reg.stops.length !== beforeLen) {
+        await persistState(`已从「${reg.lineName}」移出该会员`);
+      }
+    }
+
     function renderMemberPool() {
       const kw = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
       const all = state.members || [];
@@ -1720,6 +1961,18 @@
         const routeOpts = routes.map(r =>
           `<option value="${escapeAttr(r.id)}">${escapeHtml(r.lineName)}</option>`
         ).join('');
+        const joinedRoutes = routes.filter(r => (r.stops || []).some(s => s.memberId === m.id));
+        const badgesHtml = joinedRoutes.length
+          ? `<div class="selected-routes-badges">
+              ${joinedRoutes.map(r => `
+                <span class="selected-route-tag">
+                  已选：${escapeHtml(r.lineName)}
+                  <button type="button" title="移出该线路" onclick="removeMemberRouteBadge('${escapeAttr(r.id)}', '${escapeAttr(m.id)}')">×</button>
+                </span>
+              `).join('')}
+            </div>`
+          : '';
+
         return `
           <div class="member-card" draggable="true"
             ondragstart="draggedMemberId='${escapeAttr(m.id)}'; event.dataTransfer.setData('text/plain', '${escapeAttr(m.id)}');">
@@ -1730,6 +1983,7 @@
             ${m.specialNeeds ? `<span class="tag">${escapeHtml(m.specialNeeds)}</span>` : ''}
             <div class="member-detail">${escapeHtml(m.address || '')}</div>
             ${m.notes ? `<div class="member-detail" style="color:var(--muted);">备注：${escapeHtml(m.notes)}</div>` : ''}
+            ${badgesHtml}
             <div class="member-actions">
               <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}')">加入临时单</button>
               <button class="btn" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="editMember('${escapeAttr(m.id)}')">编辑</button>
@@ -1737,7 +1991,7 @@
             </div>
             <div class="member-route-row">
               <select class="select" style="padding:5px 8px;font-size:12px;" onchange="if(this.value){addMemberToRegularRoute(this.value, '${escapeAttr(m.id)}'); this.value='';}">
-                <option value="">加入某条常规线路...</option>
+                <option value="">选择线路加入...</option>
                 ${routeOpts}
               </select>
             </div>
@@ -1751,6 +2005,7 @@
       document.getElementById('syncStatusText').textContent =
         `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · 独立测试库 ${DB_ROOT_PATH}`;
       renderFleetStatusStrip();
+      populateNewRegSelectors();
       renderMemberPool();
       renderRegularRoutes();
       renderResourceSelectors(document.getElementById('editingOrderId').value, document.getElementById('tVehicleSelect').value, document.getElementById('tDriverSelect').value);

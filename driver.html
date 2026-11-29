@@ -475,7 +475,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} ·${currentDriver.email}`;
+        `${currentDriver.name} · ${currentDriver.email}`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -500,20 +500,21 @@
       const stopsHtml = stops.length === 0
         ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
         : stops.map((s, idx) => {
+            const stopAddr = s.address || order.destinationAddress || '';
             const telHref = buildTelHref(s.phone);
-            const navHref = buildNavHref(order.destinationAddress);
+            const navHref = buildNavHref(stopAddr);
             return `
               <div class="stop-card">
-                <div class="stop-title">#${idx + 1}${escapeHtml(s.name)}</div>
+                <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
                 <div class="stop-meta"><strong>电话：</strong>${escapeHtml(s.phone || '-')}</div>
-                <div class="stop-meta"><strong>目的地：</strong>${escapeHtml(order.destinationName || '-')}（${escapeHtml(order.destinationAddress || '-')}）</div>
+                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || order.destinationName || '-')}</div>
                 <div class="four-btn-grid">
                   <a class="quick-btn call-btn ${telHref ? '' : 'disabled'}" href="${escapeAttr(telHref || '#')}">📞 一键呼叫</a>
                   <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>
-                  <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}',${idx}, 'pickedUp')">
+                  <button type="button" class="action-btn ${s.pickedUp ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'pickedUp')">
                     ${s.pickedUp ? '✓ 已接送' : '确认已接送'}
                   </button>
-                  <button type="button" class="action-btn ${s.mealDelivered ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}',${idx}, 'mealDelivered')">
+                  <button type="button" class="action-btn ${s.mealDelivered ? 'done' : ''}" onclick="toggleStopFlag('${escapeAttr(order.id)}', ${idx}, 'mealDelivered')">
                     ${s.mealDelivered ? '✓ 餐食已送达' : '餐食已送达'}
                   </button>
                 </div>
@@ -526,11 +527,11 @@
 
       workspace.innerHTML = bannerHtml + `
         <div class="route-banner">
-          <div class="route-banner-main">${escapeHtml(order.lineName)}（${typeText} ·${statusText}）</div>
+          <div class="route-banner-main">${escapeHtml(order.lineName)}（${typeText} · ${statusText}）</div>
           <div class="route-banner-sub">车辆：${escapeHtml(order.vehicleNo || '未指定')} · 司机：${escapeHtml(currentDriver.name)}</div>
           <div class="schedule-highlight">
-            📅 日期与发车时间：${escapeHtml(order.dispatchDate)} ·${escapeHtml(order.departureTime)}<br/>
-            📍 目的地：${escapeHtml(order.destinationName || '-')}（${escapeHtml(order.destinationAddress || '-')}）<br/>
+            📅 日期与发车时间：${escapeHtml(order.dispatchDate)} · ${escapeHtml(order.departureTime)}<br/>
+            📍 站点数量：共 ${stops.length} 个乘客站点（按顺序依次执行）<br/>
             ⏱️ 开始时间：${escapeHtml(formatDisplayTime(order.startedAt))} · 结束时间：${escapeHtml(formatDisplayTime(order.completedAt))}
           </div>
         </div>
