@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>调度员端 · 测试版（隔离独立库）</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --border: #e5e7eb;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+    .auth-overlay {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .topbar h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .test-badge {
+      font-size: 11.5px;
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .topbar-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+    .fleet-status-strip {
+      max-width: 1440px;
+      margin: 12px auto 0;
+      padding: 0 18px;
+    }
+    .fleet-status-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .chip-free { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
+    .chip-busy { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .layout {
+      max-width: 1440px;
+      margin: 14px auto 0;
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .left-sticky {
+      position: sticky;
+      top: 14px;
+      max-height: calc(100vh - 28px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: 1fr; }
+      .left-sticky { position: static; max-height: none; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+    .left-sticky .panel { margin-bottom: 0; }
+    .collapse-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .collapse-body { margin-top: 12px; }
+    .collapse-body.hidden { display: none; }
+    .pool-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 280px;
+      max-height: 68vh;
+      overflow: hidden;
+    }
+    .pool-scroll { overflow-y: auto; padding-right: 4px; flex: 1; }
+    .panel-title {
+      margin: 0 0 12px;
+      font-size: 15.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .form-group { margin-bottom: 10px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+    .input, .select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .input-sm { padding: 6px 8px; font-size: 12.5px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: var(--danger-soft); }
+    .btn-block { width: 100%; padding: 10px; font-size: 14px; }
+    .search-box { display: flex; gap: 6px; margin-bottom: 8px; }
+    .member-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fafafa;
+      cursor: grab;
+    }
+    .member-card:active { cursor: grabbing; }
+    .member-head { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .member-detail { font-size: 12px; color: #4b5563; margin-top: 3px; line-height: 1.4; }
+    .tag {
+      display: inline-block;
+      margin-top: 4px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .member-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .reg-line-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #f9fafb;
+    }
+    .reg-line-name {
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .reg-line-detail {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12.5px;
+      line-height: 1.6;
+      display: none;
+    }
+    .reg-line-detail.open { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    .drop-zone {
+      border: 1.5px dashed #93c5fd;
+      background: #f8fbff;
+      border-radius: 10px;
+      padding: 10px;
+      margin: 10px 0 12px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .drop-zone.drag-over {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+    .stop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-top: 6px;
+      font-size: 13px;
+    }
+    .order-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fafafa;
+    }
+    .status-badge {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .st-assigned { background: #dbeafe; color: #1d4ed8; }
+    .st-progress { background: #fef3c7; color: #b45309; }
+    .st-done { background: #d1fae5; color: #047857; }
+    .manager-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .error-text { color: var(--danger); font-size: 12.5px; margin-top: 8px; min-height: 18px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="auth-overlay" id="authScreen">
+    <div class="auth-card">
+      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">调度员端登录（测试版）</h2>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
+        仅限已启用的管理员白名单邮箱登录；司机账号禁止登录调度员端。
+      </p>
+      <form id="dispatcherLoginForm">
+        <div class="form-group">
+          <label for="loginEmail">管理员邮箱</label>
+          <input class="input" type="email" id="loginEmail" required autocomplete="username" placeholder="admin@test-dispatch.local" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">登录密码</label>
+          <input class="input" type="password" id="loginPassword" required autocomplete="current-password" placeholder="请输入密码" />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="loginSubmitBtn">登录调度员端</button>
+        <div class="error-text" id="authErrorText"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appShell" style="display:none;">
+    <header class="topbar">
+      <div>
+        <h1>调度员端 · 线路、车辆与司机指派管理 <span class="test-badge">测试版·独立隔离</span></h1>
+        <div class="topbar-meta" id="syncStatusText">数据已就绪</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="currentUserBadge" style="font-size:12.5px;font-weight:600;"></span>
+        <button class="btn" type="button" onclick="toggleBox('whitelistBox')">白名单管理</button>
+        <button class="btn" type="button" onclick="toggleBox('vehicleBox')">车辆管理</button>
+        <button class="btn" type="button" onclick="toggleBox('regEditorBox')">常规线路管理</button>
+        <a class="btn" href="./driver.html" target="_blank" rel="noopener noreferrer">打开司机端</a>
+        <button class="btn btn-primary" type="button" onclick="manualRefreshAndCheckAuto()">刷新状态</button>
+        <button class="btn" type="button" onclick="logoutDispatcher()">退出登录</button>
+      </div>
+    </header>
+
+    <div class="fleet-status-strip">
+      <div class="fleet-status-box" id="fleetStatusStrip"></div>
+    </div>
+
+    <div class="layout">
+      <div class="left-sticky">
+        <!-- 1. 默认折叠：新建 / 编辑长者（会员）卡片 -->
+        <section class="panel">
+          <div class="collapse-header" onclick="toggleMemberForm()">
+            <span id="memberFormTitle">▶ 新建 / 编辑长者（会员）卡片</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:500;" id="memberFormHint">默认折叠（点击展开）</span>
+          </div>
+          <div class="collapse-body hidden" id="memberFormBody">
+            <form id="memberForm" onsubmit="saveMember(event)">
+              <input type="hidden" id="editingMemberId" />
+              <div class="form-group">
+                <label for="mName">姓名 *</label>
+                <input class="input" id="mName" required placeholder="例如：张建华" />
+              </div>
+              <div class="form-group">
+                <label for="mPhone">联系电话 *</label>
+                <input class="input" id="mPhone" required placeholder="例如：713-555-0199" />
+              </div>
+              <div class="form-group">
+                <label for="mAddress">接送 / 送餐地址 *</label>
+                <input class="input" id="mAddress" required placeholder="例如：6501 Westline Dr, Houston, TX 77036" />
+              </div>
+              <div class="form-group">
+                <label for="mSpecial">特殊需要</label>
+                <input class="input" id="mSpecial" placeholder="例如：轮椅、需送上门" />
+              </div>
+              <div class="form-group">
+                <label for="mNotes">备注说明</label>
+                <input class="input" id="mNotes" placeholder="例如：先电话联系家属" />
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" type="submit" style="flex:1;">保存卡片</button>
+                <button class="btn" type="button" onclick="resetMemberForm()">清空</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 人员卡片池（更大显示空间 + 搜索 + CSV批量导入） -->
+        <section class="panel pool-panel">
+          <h2 class="panel-title">
+            <span>人员卡片池</span>
+            <span id="poolCountText" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
+          </h2>
+          <div class="search-box">
+            <input type="text" class="input input-sm" id="memberSearchInput" placeholder="搜索姓名、电话、地址、备注..." oninput="renderMemberPool()" />
+            <button type="button" class="btn" style="padding:5px 8px;" onclick="clearMemberSearch()">清空</button>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <label class="btn" style="padding:4px 8px;font-size:11.5px;">
+              批量 CSV 导入
+              <input type="file" accept=".csv,text/csv" style="display:none;" onchange="importMembersCsv(event)" />
+            </label>
+            <button type="button" class="btn" style="padding:4px 8px;font-size:11.5px;" onclick="downloadCsvTemplate()">下载 CSV 模板</button>
+          </div>
+          <div class="pool-scroll" id="memberPoolList"></div>
+        </section>
+      </div>
+
+      <div>
+        <!-- 白名单管理面板 -->
+        <section class="manager-box" id="whitelistBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>白名单管理（管理员邮箱 & 司机邮箱 · 启停控制）</strong>
+            <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('whitelistBox')">收起</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
+              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">管理员白名单</div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+                <input class="input input-sm" id="newAdminName" placeholder="姓名" style="width:90px;" />
+                <input class="input input-sm" type="email" id="newAdminEmail" placeholder="管理员邮箱" style="flex:1;min-width:140px;" />
+                <button class="btn btn-primary" type="button" onclick="addWhitelistAdmin()">添加</button>
+              </div>
+              <div id="adminWhitelistList"></div>
+            </div>
+            <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
+              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机白名单（司机首次登录设密码）</div>
+              <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+                <input class="input input-sm" id="newDriverName" placeholder="司机姓名" style="width:90px;" />
+                <input class="input input-sm" type="email" id="newDriverEmail" placeholder="司机邮箱" style="flex:1;min-width:140px;" />
+                <button class="btn btn-primary" type="button" onclick="addWhitelistDriver()">添加</button>
+              </div>
+              <div id="driverWhitelistList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 车辆管理面板 -->
+        <section class="manager-box" id="vehicleBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>车辆名单管理</strong>
+            <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('vehicleBox')">收起</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input class="input input-sm" id="newVehicleInput" placeholder="如：7号车 或 商务车" style="max-width:240px;" />
+            <button class="btn btn-primary" type="button" onclick="addVehicle()">+ 添加车辆</button>
+          </div>
+          <div id="vehicleManageList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </section>
+
+        <!-- 常规线路配置面板 -->
+        <section class="manager-box" id="regEditorBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>常规线路参数与自动推送规则（接人 17:00 后推次日 / 送人 12:00 后推当日）</strong>
+            <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('regEditorBox')">收起</button>
+          </div>
+          <div id="regularRouteEditorList"></div>
+        </section>
+
+        <!-- 右侧上方：常规接送线路（可折叠/展开，点线路名看详情，文案无“临时”二字） -->
+        <section class="panel">
+          <div class="collapse-header" onclick="toggleBox('regularSectionBody')">
+            <span>▾ 常规接送线路（点击折叠 / 展开 · 点线路名查看详情）</span>
+            <span style="font-size:12px;color:var(--muted);">自动推送：送人 12:00 后 / 接人 17:00 后</span>
+          </div>
+          <div class="collapse-body" id="regularSectionBody">
+            <div id="regularRoutesList" style="margin-top:8px;"></div>
+          </div>
+        </section>
+
+        <!-- 右侧下方：新增临时线路 + 50个常用目的地 + 拖拽仅姓名电话 + 发送订单 -->
+        <section class="panel">
+          <h2 class="panel-title">
+            <span id="draftFormHeading">新增临时线路</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:400;">拖入会员仅带入“姓名”与“电话”</span>
+          </h2>
+
+          <form id="tempOrderForm" onsubmit="sendTempOrder(event)">
+            <input type="hidden" id="editingOrderId" />
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="tLineName">线路名称 *</label>
+                <input class="input" id="tLineName" required placeholder="例如：临时单-01" />
+              </div>
+              <div class="form-group">
+                <label for="tDate">日期 *</label>
+                <input type="date" class="input" id="tDate" required />
+              </div>
+              <div class="form-group">
+                <label for="tTime">发车时间 *</label>
+                <input type="time" class="input" id="tTime" required value="10:00" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="destSearchInput">常用目的地（50个预设 · 搜索筛选）</label>
+                <input class="input" id="destSearchInput" placeholder="输入关键词筛选50个目的地..." oninput="renderDestinationSelect()" />
+              </div>
+              <div class="form-group">
+                <label for="destSelect">选择常用目的地点（自动填充详细地址）</label>
+                <select class="select" id="destSelect" onchange="onSelectDestination()"></select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="tDestName">目的地点名称 *</label>
+                <input class="input" id="tDestName" required placeholder="例如：晚晴长者公寓" />
+              </div>
+              <div class="form-group" style="grid-column: span 2;">
+                <label for="tDestAddress">详细地址（自动填充，支持手动微调，仅作用于当前订单）*</label>
+                <input class="input" id="tDestAddress" required placeholder="选择常用目的地后自动填充详细地址" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="tVehicleSelect">指定车辆（占用中不可选）*</label>
+                <select class="select" id="tVehicleSelect" required></select>
+              </div>
+              <div class="form-group">
+                <label for="tDriverSelect">指定司机（占用中不可选）*</label>
+                <select class="select" id="tDriverSelect" required></select>
+              </div>
+            </div>
+
+            <div class="drop-zone" id="tempDropZone"
+              ondragover="event.preventDefault(); this.classList.add('drag-over');"
+              ondragleave="this.classList.remove('drag-over');"
+              ondrop="handleDropToDraft(event)">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <strong style="font-size:13px;">临时线路乘客列表（仅保留姓名与电话，不含地址/特殊需要/备注）</strong>
+                <span style="font-size:12px;color:var(--muted);">可将左侧会员卡片拖入此处，或点卡片“加入临时单”</span>
+              </div>
+              <div id="draftStopsList"></div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" type="submit" id="sendOrderBtn" style="flex:1;min-width:160px;">发送订单</button>
+              <button class="btn" type="button" onclick="resetTempOrderForm()">重置表单</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 未完成订单区（含已指派 / 进行中 · 支持在线修改与换车换人） -->
+        <section class="panel">
+          <h2 class="panel-title">
+            <span>未完成订单（已指派 / 进行中 · 在线修改）</span>
+            <span id="activeOrdersCount" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
+          </h2>
+          <div id="activeOrdersList"></div>
+        </section>
+
+        <!-- 历史 / 全部订单档案（常规单 / 临时单 / 已完成订单 · 查询与编辑） -->
+        <section class="panel">
+          <h2 class="panel-title">
+            <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询与编辑）</span>
+          </h2>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <input class="input input-sm" id="orderFilterKeyword" placeholder="搜线路名/目的地/司机/车辆..." oninput="renderOrderArchive()" />
+            <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterStatus" onchange="renderOrderArchive()">
+              <option value="ALL">全部状态</option>
+              <option value="ASSIGNED">已指派</option>
+              <option value="IN_PROGRESS">进行中</option>
+              <option value="COMPLETED">已完成</option>
+            </select>
+            <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterType" onchange="renderOrderArchive()">
+              <option value="ALL">全部类型</option>
+              <option value="TEMP">临时订单</option>
+              <option value="REGULAR">常规订单</option>
+            </select>
+          </div>
+          <div id="archiveOrdersList"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script>
+    const SYNC = window.FleetTestSync || {};
+    const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
+    const DESTINATIONS = SYNC.PRESET_DESTINATIONS_50 || [];
+
+    let auth = null;
+    let db = null;
+    let dbRef = null;
+    let state = null;
+    let currentUser = null;
+    let draggedMemberId = null;
+    let draftStops = []; // [{ memberId, name, phone, pickedUp:false, mealDelivered:false, updatedAt:'' }]
+    let expandedRegularIds = new Set();
+    let isSubscribed = false;
+    let autoPushRunning = false;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__tToast);
+      window.__tToast = setTimeout(() => el.classList.remove('show'), 2300);
+    }
+
+    function getDateStrOffset(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function ensureFirebaseReady() {
+      if (auth && db) return true;
+      const cfg = (window.FIREBASE_CONFIG || SYNC.FIREBASE_CONFIG || {});
+      if (!cfg.apiKey || String(cfg.apiKey).startsWith('YOUR_')) {
+        document.getElementById('authErrorText').textContent = '请先在 firebase-config.js 中填入新建测试项目的真实 Firebase 配置。';
+        return false;
+      }
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      auth = firebase.auth();
+      db = firebase.database();
+      dbRef = db.ref(DB_ROOT_PATH);
+      return true;
+    }
+
+    function getDefaultState() {
+      const base = JSON.parse(JSON.stringify(SYNC.DEFAULT_STATE || {}));
+      const today = getDateStrOffset(0);
+      base.vehicles = base.vehicles || ['1号车', '2号车', '3号车', '4号车'];
+      base.admins = base.admins || [{ id: 'adm-1', name: '系统管理员', email: 'admin@test-dispatch.local', active: true }];
+      base.drivers = base.drivers || [];
+      base.members = base.members || [];
+      base.regularRoutes = (base.regularRoutes || []).map(r => ({ ...r, dispatchDate: r.dispatchDate || today, stops: r.stops || [] }));
+      base.orders = base.orders || [];
+      base.autoPushLog = base.autoPushLog || {};
+      base.notificationSeq = base.notificationSeq || 0;
+      base.updatedAt = new Date().toISOString();
+      return base;
+    }
+
+    function normalizeState(raw) {
+      const d = getDefaultState();
+      const s = Object.assign({}, d, raw || {});
+      s.vehicles = Array.isArray(s.vehicles) ? s.vehicles : d.vehicles;
+      s.admins = Array.isArray(s.admins) ? s.admins : d.admins;
+      s.drivers = Array.isArray(s.drivers) ? s.drivers : [];
+      s.members = Array.isArray(s.members) ? s.members : [];
+      s.regularRoutes = Array.isArray(s.regularRoutes) ? s.regularRoutes : d.regularRoutes;
+      s.orders = Array.isArray(s.orders) ? s.orders : [];
+      s.autoPushLog = (s.autoPushLog && typeof s.autoPushLog === 'object') ? s.autoPushLog : {};
+      return s;
+    }
+
+    function isActiveAdminEmail(email) {
+      const norm = String(email || '').trim().toLowerCase();
+      return (state?.admins || []).some(a => a.active !== false && String(a.email || '').trim().toLowerCase() === norm);
+    }
+
+    function isDriverEmail(email) {
+      const norm = String(email || '').trim().toLowerCase();
+      return (state?.drivers || []).some(d => String(d.email || '').trim().toLowerCase() === norm);
+    }
+
+    async function loadCloudState() {
+      const snap = await dbRef.once('value');
+      if (!snap.val()) {
+        const init = getDefaultState();
+        await dbRef.set(init);
+        return init;
+      }
+      return normalizeState(snap.val());
+    }
+
+    async function persistState(toastMsg) {
+      state = normalizeState(state);
+      state.updatedAt = new Date().toISOString();
+      await dbRef.set(state);
+      renderAll();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    // 常规接送自动推送规则：
+    // 17:00 后自动推送常规接人订单（日期为次日）；12:00 后自动推送常规送人订单（日期为当日）
+    async function runAutoRegularPushIfDue(silent = true) {
+      if (!state || autoPushRunning) return false;
+      autoPushRunning = true;
+      try {
+        const now = new Date();
+        const hour = now.getHours();
+        const today = getDateStrOffset(0);
+        const tomorrow = getDateStrOffset(1);
+        let changed = false;
+
+        for (const reg of (state.regularRoutes || [])) {
+          const isPickup = reg.tripType === 'pickup';
+          const due = isPickup ? (hour >= 17) : (hour >= 12);
+          if (!due) continue;
+
+          const targetDate = isPickup ? tomorrow : today;
+          const pushKey = `${reg.id}_${targetDate}`;
+          if (state.autoPushLog[pushKey]) continue;
+
+          const alreadyExists = (state.orders || []).some(
+            o => o.orderType === 'REGULAR' && o.regularRouteId === reg.id && o.dispatchDate === targetDate
+          );
+          if (!alreadyExists) {
+            const newOrder = {
+              id: 'ord-reg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+              orderType: 'REGULAR',
+              regularRouteId: reg.id,
+              lineName: reg.lineName,
+              dispatchDate: targetDate,
+              departureTime: reg.departureTime || '08:00',
+              destinationName: reg.destinationName || reg.lineName,
+              destinationAddress: reg.destinationAddress || '',
+              vehicleNo: reg.vehicleNo || '',
+              assignedDriverId: reg.assignedDriverId || '',
+              status: 'ASSIGNED', // ASSIGNED | IN_PROGRESS | COMPLETED
+              stops: (reg.stops || []).map(s => ({
+                memberId: s.memberId,
+                name: s.name,
+                phone: s.phone,
+                pickedUp: false,
+                mealDelivered: false,
+                updatedAt: ''
+              })),
+              version: 1,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              completedAt: ''
+            };
+            state.orders.unshift(newOrder);
+            state.notificationSeq = (state.notificationSeq || 0) + 1;
+            changed = true;
+          }
+          state.autoPushLog[pushKey] = now.toISOString();
+          changed = true;
+        }
+
+        if (changed) {
+          await persistState(silent ? '' : '已执行常规接送自动推送');
+        }
+        return changed;
+      } finally {
+        autoPushRunning = false;
+      }
+    }
+
+    async function manualRefreshAndCheckAuto() {
+      state = await loadCloudState();
+      await runAutoRegularPushIfDue(true);
+      renderAll();
+      showToast('已刷新云端状态');
+    }
+
+    function toggleBox(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const isHidden = el.style.display === 'none' || el.classList.contains('hidden');
+      if (el.classList.contains('collapse-body')) {
+        el.classList.toggle('hidden', !isHidden);
+      } else {
+        el.style.display = isHidden ? 'block' : 'none';
+      }
+    }
+
+    function toggleMemberForm(forceOpen = null) {
+      const body = document.getElementById('memberFormBody');
+      const hint = document.getElementById('memberFormHint');
+      const title = document.getElementById('memberFormTitle');
+      const currentlyHidden = body.classList.contains('hidden');
+      const open = forceOpen === null ? currentlyHidden : Boolean(forceOpen);
+      body.classList.toggle('hidden', !open);
+      const isEditing = Boolean(document.getElementById('editingMemberId').value);
+      title.textContent = (open ? '▾ ' : '▶ ') + (isEditing ? '编辑长者（会员）卡片' : '新建 / 编辑长者（会员）卡片');
+      hint.textContent = open ? '点击收起' : '默认折叠（点击展开）';
+    }
+
+    function resetMemberForm() {
+      document.getElementById('editingMemberId').value = '';
+      document.getElementById('memberForm').reset();
+      toggleMemberForm(false);
+    }
+
+    function editMember(memberId) {
+      const m = (state.members || []).find(x => x.id === memberId);
+      if (!m) return;
+      document.getElementById('editingMemberId').value = m.id;
+      document.getElementById('mName').value = m.name || '';
+      document.getElementById('mPhone').value = m.phone || '';
+      document.getElementById('mAddress').value = m.address || '';
+      document.getElementById('mSpecial').value = m.specialNeeds || '';
+      document.getElementById('mNotes').value = m.notes || '';
+      toggleMemberForm(true);
+      document.getElementById('mName').focus();
+    }
+
+    async function saveMember(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editingMemberId').value;
+      const payload = {
+        id: editId || ('m-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
+        name: document.getElementById('mName').value.trim(),
+        phone: document.getElementById('mPhone').value.trim(),
+        address: document.getElementById('mAddress').value.trim(),
+        specialNeeds: document.getElementById('mSpecial').value.trim(),
+        notes: document.getElementById('mNotes').value.trim()
+      };
+      if (editId) {
+        const idx = state.members.findIndex(x => x.id === editId);
+        if (idx !== -1) state.members[idx] = payload;
+      } else {
+        state.members.unshift(payload);
+      }
+      resetMemberForm();
+      await persistState(editId ? '已更新会员卡片' : '已新增会员卡片');
+    }
+
+    async function deleteMember(memberId) {
+      state.members = (state.members || []).filter(m => m.id !== memberId);
+      await persistState('已删除会员卡片');
+    }
+
+    function downloadCsvTemplate() {
+      const bom = '\uFEFF';
+      const csv = '姓名,电话,地址,特殊需要,备注\n张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系\n';
+      const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'members_template.csv';
+      a.click();
+    }
+
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    async function importMembersCsv(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^\uFEFF/, ''));
+      const startIdx = (firstCols[0]?.includes('姓名') || firstCols[0]?.toLowerCase() === 'name') ? 1 : 0;
+      let added = 0;
+      for (let i = startIdx; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const name = cols[0] || '';
+        const phone = cols[1] || '';
+        if (!name || !phone) continue;
+        state.members.unshift({
+          id: 'm-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 4),
+          name,
+          phone,
+          address: cols[2] || '',
+          specialNeeds: cols[3] || '',
+          notes: cols[4] || ''
+        });
+        added++;
+      }
+      e.target.value = '';
+      if (added > 0) await persistState(`已批量导入 ${added} 位会员`);
+      else showToast('未识别到有效 CSV 数据（至少需姓名与电话）');
+    }
+
+    function clearMemberSearch() {
+      document.getElementById('memberSearchInput').value = '';
+      renderMemberPool();
+    }
+
+    // 占用判定：订单未完成（ASSIGNED 或 IN_PROGRESS）且已指派车辆/司机，即视为占用
+    function getOccupiedResources(excludeOrderId = '') {
+      const busyVehicles = new Map(); // vehicleNo -> { orderId, lineName, status }
+      const busyDrivers = new Map();  // driverId -> { orderId, lineName, status }
+      (state.orders || []).forEach(o => {
+        if (o.status === 'COMPLETED') return;
+        if (excludeOrderId && o.id === excludeOrderId) return;
+        if (o.vehicleNo) busyVehicles.set(o.vehicleNo, o);
+        if (o.assignedDriverId) busyDrivers.set(o.assignedDriverId, o);
+      });
+      return { busyVehicles, busyDrivers };
+    }
+
+    function renderFleetStatusStrip() {
+      const { busyVehicles, busyDrivers } = getOccupiedResources();
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const vChips = (state.vehicles || []).map(v => {
+        const ord = busyVehicles.get(v);
+        if (ord) {
+          const dName = driverMap.get(ord.assignedDriverId) || '未定司机';
+          return `<span class="chip chip-busy">🚗 ${escapeHtml(v)} · 占用(${escapeHtml(ord.lineName)}/${escapeHtml(dName)})</span>`;
+        }
+        return `<span class="chip chip-free">🚗 ${escapeHtml(v)} · 空闲</span>`;
+      }).join('');
+      document.getElementById('fleetStatusStrip').innerHTML = `<strong style="margin-right:4px;">车辆实时状态：</strong>` + vChips;
+    }
+
+    // 白名单增删启停
+    async function addWhitelistAdmin() {
+      const name = document.getElementById('newAdminName').value.trim();
+      const email = document.getElementById('newAdminEmail').value.trim().toLowerCase();
+      if (!email) return showToast('请输入管理员邮箱');
+      if (state.admins.some(a => a.email.toLowerCase() === email)) return showToast('该管理员邮箱已存在');
+      state.admins.push({ id: 'adm-' + Date.now(), name: name || '管理员', email, active: true });
+      document.getElementById('newAdminName').value = '';
+      document.getElementById('newAdminEmail').value = '';
+      await persistState('已添加管理员白名单');
+    }
+
+    async function toggleAdminActive(id) {
+      const item = state.admins.find(a => a.id === id);
+      if (!item) return;
+      item.active = item.active === false ? true : false;
+      await persistState('已更新管理员启停状态');
+    }
+
+    async function removeAdminWhitelist(id) {
+      if (state.admins.length <= 1) return showToast('至少保留一位管理员白名单');
+      state.admins = state.admins.filter(a => a.id !== id);
+      await persistState('已移除管理员邮箱');
+    }
+
+    async function addWhitelistDriver() {
+      const name = document.getElementById('newDriverName').value.trim();
+      const email = document.getElementById('newDriverEmail').value.trim().toLowerCase();
+      if (!name || !email) return showToast('请输入司机姓名与邮箱');
+      if (state.drivers.some(d => (d.email || '').toLowerCase() === email)) return showToast('该司机邮箱已存在');
+      state.drivers.push({
+        id: 'drv-' + Date.now(),
+        name,
+        email,
+        active: true,
+        passwordSet: false
+      });
+      document.getElementById('newDriverName').value = '';
+      document.getElementById('newDriverEmail').value = '';
+      await persistState('已新增司机白名单（司机首次登录时设置密码）');
+    }
+
+    async function editDriverWhitelist(id) {
+      const d = state.drivers.find(x => x.id === id);
+      if (!d) return;
+      const nextName = prompt('修改司机姓名：', d.name || '');
+      if (nextName === null) return;
+      const nextEmail = prompt('修改司机登录邮箱：', d.email || '');
+      if (nextEmail === null) return;
+      if (nextName.trim()) d.name = nextName.trim();
+      if (nextEmail.trim()) d.email = nextEmail.trim().toLowerCase();
+      await persistState('已更新司机白名单信息');
+    }
+
+    async function toggleDriverActive(id) {
+      const d = state.drivers.find(x => x.id === id);
+      if (!d) return;
+      d.active = d.active === false ? true : false;
+      await persistState('已更新司机启停状态');
+    }
+
+    async function removeDriverWhitelist(id) {
+      state.drivers = state.drivers.filter(d => d.id !== id);
+      await persistState('已删除司机档案');
+    }
+
+    function renderWhitelistBox() {
+      document.getElementById('adminWhitelistList').innerHTML = (state.admins || []).map(a => `
+        <div class="stop-row">
+          <div>
+            <strong>${escapeHtml(a.name)}</strong> · <span>${escapeHtml(a.email)}</span>
+            <span class="status-badge ${a.active !== false ? 'st-done' : 'st-progress'}" style="margin-left:6px;">${a.active !== false ? '已启用' : '已停用'}</span>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn" type="button" style="padding:3px 7px;font-size:11px;" onclick="toggleAdminActive('${escapeAttr(a.id)}')">${a.active !== false ? '停用' : '启用'}</button>
+            <button class="btn btn-danger" type="button" style="padding:3px 7px;font-size:11px;" onclick="removeAdminWhitelist('${escapeAttr(a.id)}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('driverWhitelistList').innerHTML = (state.drivers || []).map(d => `
+        <div class="stop-row">
+          <div>
+            <strong>${escapeHtml(d.name)}</strong> · <span>${escapeHtml(d.email || '未填邮箱')}</span>
+            <span class="status-badge ${d.active !== false ? 'st-done' : 'st-progress'}" style="margin-left:6px;">${d.active !== false ? '已启用' : '已停用'}</span>
+            <span class="status-badge st-assigned" style="margin-left:4px;">${d.passwordSet ? '已设密' : '待首次设密'}</span>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn" type="button" style="padding:3px 7px;font-size:11px;" onclick="editDriverWhitelist('${escapeAttr(d.id)}')">编辑</button>
+            <button class="btn" type="button" style="padding:3px 7px;font-size:11px;" onclick="toggleDriverActive('${escapeAttr(d.id)}')">${d.active !== false ? '停用' : '启用'}</button>
+            <button class="btn btn-danger" type="button" style="padding:3px 7px;font-size:11px;" onclick="removeDriverWhitelist('${escapeAttr(d.id)}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addVehicle() {
+      const v = document.getElementById('newVehicleInput').value.trim();
+      if (!v) return;
+      if (!state.vehicles.includes(v)) state.vehicles.push(v);
+      document.getElementById('newVehicleInput').value = '';
+      await persistState(`已添加车辆：${v}`);
+    }
+
+    function renderVehicleBox() {
+      document.getElementById('vehicleManageList').innerHTML = (state.vehicles || []).map(v =>
+        `<span class="chip chip-free">${escapeHtml(v)}</span>`
+      ).join('');
+    }
+
+    // 常规线路展示（文案去掉“临时”二字，点线路名看详情）
+    function toggleRegularDetail(regId) {
+      if (expandedRegularIds.has(regId)) expandedRegularIds.delete(regId);
+      else expandedRegularIds.add(regId);
+      renderRegularRoutes();
+    }
+
+    function renderRegularRoutes() {
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      document.getElementById('regularRoutesList').innerHTML = (state.regularRoutes || []).map(reg => {
+        const isOpen = expandedRegularIds.has(reg.id);
+        const drvName = driverMap.get(reg.assignedDriverId) || '未指定司机';
+        const typeLabel = reg.tripType === 'pickup' ? '常规接人（17:00后自动推次日）' : '常规送人（12:00后自动推当日）';
+        return `
+          <div class="reg-line-item">
+            <div class="reg-line-name" onclick="toggleRegularDetail('${escapeAttr(reg.id)}')">
+              <span>${escapeHtml(reg.lineName)}</span>
+              <span style="font-size:12px;color:var(--muted);">${isOpen ? '收起详情 ▲' : '点击查看详情 ▼'}</span>
+            </div>
+            <div class="reg-line-detail ${isOpen ? 'open' : ''}">
+              <div><strong>类型：</strong>${escapeHtml(typeLabel)}</div>
+              <div><strong>日期：</strong>${escapeHtml(reg.dispatchDate || getDateStrOffset(0))}</div>
+              <div><strong>发车时间：</strong>${escapeHtml(reg.departureTime || '08:00')}</div>
+              <div><strong>指定车辆：</strong>${escapeHtml(reg.vehicleNo || '未指定车辆')}</div>
+              <div><strong>指定司机：</strong>${escapeHtml(drvName)}</div>
+              <div><strong>目的地：</strong>${escapeHtml(reg.destinationName || '-')}（${escapeHtml(reg.destinationAddress || '-')}）</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateRegularRouteField(regId, field, value) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      if (!reg) return;
+      reg[field] = value;
+      await persistState('已更新常规线路配置');
+    }
+
+    async function addMemberToRegularRoute(regId, memberId) {
+      const reg = (state.regularRoutes || []).find(r => r.id === regId);
+      const m = (state.members || []).find(x => x.id === memberId);
+      if (!reg || !m) return;
+      reg.stops = reg.stops || [];
+      reg.stops.push({ memberId: m.id, name: m.name, phone: m.phone });
+      await persistState(`已将 ${m.name} 加入 ${reg.lineName}`);
+    }
+
+    function renderRegularEditorBox() {
+      document.getElementById('regularRouteEditorList').innerHTML = (state.regularRoutes || []).map(reg => {
+        const dOpts = (state.drivers || []).map(d =>
+          `<option value="${escapeAttr(d.id)}" ${reg.assignedDriverId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
+        ).join('');
+        const vOpts = (state.vehicles || []).map(v =>
+          `<option value="${escapeAttr(v)}" ${reg.vehicleNo === v ? 'selected' : ''}>${escapeHtml(v)}</option>`
+        ).join('');
+        const mOpts = (state.members || []).map(m =>
+          `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.phone)})</option>`
+        ).join('');
+        return `
+          <div class="order-item" style="background:#fff;">
+            <div style="font-weight:700;margin-bottom:6px;">${escapeHtml(reg.lineName)}</div>
+            <div class="grid-3">
+              <div>
+                <label style="font-size:11.5px;">类型</label>
+                <select class="select" style="padding:5px 8px;font-size:12px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'tripType', this.value)">
+                  <option value="pickup" ${reg.tripType === 'pickup' ? 'selected' : ''}>常规接人（17:00推次日）</option>
+                  <option value="dropoff" ${reg.tripType === 'dropoff' ? 'selected' : ''}>常规送人（12:00推当日）</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11.5px;">发车时间</label>
+                <input type="time" class="input input-sm" style="width:100%;" value="${escapeAttr(reg.departureTime || '08:00')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'departureTime', this.value)" />
+              </div>
+              <div>
+                <label style="font-size:11.5px;">日期</label>
+                <input type="date" class="input input-sm" style="width:100%;" value="${escapeAttr(reg.dispatchDate || '')}" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'dispatchDate', this.value)" />
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:6px;">
+              <div>
+                <label style="font-size:11.5px;">指定车辆</label>
+                <select class="select" style="padding:5px 8px;font-size:12px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'vehicleNo', this.value)">
+                  <option value="">未指定</option>${vOpts}
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11.5px;">指定司机</label>
+                <select class="select" style="padding:5px 8px;font-size:12px;" onchange="updateRegularRouteField('${escapeAttr(reg.id)}', 'assignedDriverId', this.value)">
+                  <option value="">未指定</option>${dOpts}
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:6px;display:flex;gap:6px;align-items:center;">
+              <select class="select" style="padding:5px 8px;font-size:12px;max-width:260px;" onchange="if(this.value){addMemberToRegularRoute('${escapeAttr(reg.id)}', this.value); this.value='';}">
+                <option value="">+ 添加常规乘客...</option>${mOpts}
+              </select>
+              <span style="font-size:12px;color:var(--muted);">当前乘客：${(reg.stops || []).map(s => escapeHtml(s.name)).join('、') || '无'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 50个常用目的地渲染与自动填充
+    function renderDestinationSelect() {
+      const kw = (document.getElementById('destSearchInput')?.value || '').trim().toLowerCase();
+      const sel = document.getElementById('destSelect');
+      if (!sel) return;
+      const list = DESTINATIONS.filter(d => !kw || d.name.toLowerCase().includes(kw) || d.address.toLowerCase().includes(kw));
+      sel.innerHTML = `<option value="">-- 请选择常用目的地（共 ${DESTINATIONS.length} 个）--</option>` +
+        list.map((d) => {
+          const realIdx = DESTINATIONS.indexOf(d);
+          return `<option value="${realIdx}">${escapeHtml(d.name)}</option>`;
+        }).join('');
+    }
+
+    function onSelectDestination() {
+      const idx = Number(document.getElementById('destSelect').value);
+      if (Number.isNaN(idx) || !DESTINATIONS[idx]) return;
+      const item = DESTINATIONS[idx];
+      document.getElementById('tDestName').value = item.name.replace(/^\d+\.\s*/, '');
+      document.getElementById('tDestAddress').value = item.address;
+    }
+
+    function renderResourceSelectors(editOrderId = '', currentV = '', currentD = '') {
+      const { busyVehicles, busyDrivers } = getOccupiedResources(editOrderId);
+      const vSel = document.getElementById('tVehicleSelect');
+      const dSel = document.getElementById('tDriverSelect');
+
+      vSel.innerHTML = `<option value="">-- 请选择车辆 --</option>` + (state.vehicles || []).map(v => {
+        const busy = busyVehicles.has(v);
+        const disabled = busy && v !== currentV;
+        return `<option value="${escapeAttr(v)}" ${currentV === v ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${escapeHtml(v)}${busy ? '（占用中·不可选）' : '（空闲）'}</option>`;
+      }).join('');
+
+      dSel.innerHTML = `<option value="">-- 请选择司机 --</option>` + (state.drivers || []).filter(d => d.active !== false).map(d => {
+        const busy = busyDrivers.has(d.id);
+        const disabled = busy && d.id !== currentD;
+        return `<option value="${escapeAttr(d.id)}" ${currentD === d.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${escapeHtml(d.name)}${busy ? '（占用中·不可选）' : '（空闲）'}</option>`;
+      }).join('');
+    }
+
+    // 拖入或加入临时线路：仅带入“姓名”和“电话”，不带入地址/特殊需求/备注
+    function addMemberToDraft(memberId) {
+      const m = (state.members || []).find(x => x.id === memberId);
+      if (!m) return;
+      if (draftStops.some(s => s.memberId === m.id)) {
+        return showToast(`${m.name} 已在当前临时线路中`);
+      }
+      draftStops.push({
+        memberId: m.id,
+        name: m.name,
+        phone: m.phone,
+        pickedUp: false,
+        mealDelivered: false,
+        updatedAt: ''
+      });
+      renderDraftStops();
+      showToast(`已加入 ${m.name}（仅姓名与电话）`);
+    }
+
+    function handleDropToDraft(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const mid = e.dataTransfer?.getData('text/plain') || draggedMemberId;
+      if (mid) addMemberToDraft(mid);
+      draggedMemberId = null;
+    }
+
+    function moveDraftStop(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= draftStops.length) return;
+      const tmp = draftStops[idx];
+      draftStops[idx] = draftStops[target];
+      draftStops[target] = tmp;
+      renderDraftStops();
+    }
+
+    function removeDraftStop(idx) {
+      draftStops.splice(idx, 1);
+      renderDraftStops();
+    }
+
+    function renderDraftStops() {
+      const box = document.getElementById('draftStopsList');
+      if (!draftStops.length) {
+        box.innerHTML = `<div style="padding:12px;text-align:center;color:var(--muted);font-size:12.5px;">暂无乘客，请从左侧人员卡片池拖拽或点击“加入临时单”</div>`;
+        return;
+      }
+      box.innerHTML = draftStops.map((s, idx) => `
+        <div class="stop-row">
+          <div>
+            <strong>#${idx + 1} ${escapeHtml(s.name)}</strong>
+            <span style="color:var(--muted);margin-left:8px;">${escapeHtml(s.phone)}</span>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveDraftStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveDraftStop(${idx}, 1)" ${idx === draftStops.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="btn btn-danger" type="button" style="padding:2px 6px;font-size:11px;" onclick="removeDraftStop(${idx})">移出</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function resetTempOrderForm() {
+      document.getElementById('editingOrderId').value = '';
+      document.getElementById('draftFormHeading').textContent = '新增临时线路';
+      document.getElementById('sendOrderBtn').textContent = '发送订单';
+      document.getElementById('tLineName').value = `临时单-${String((state?.orders?.length || 0) + 1).padStart(2, '0')}`;
+      document.getElementById('tDate').value = getDateStrOffset(0);
+      document.getElementById('tTime').value = '10:00';
+      document.getElementById('destSelect').value = '';
+      document.getElementById('tDestName').value = '';
+      document.getElementById('tDestAddress').value = '';
+      draftStops = [];
+      renderDraftStops();
+      renderResourceSelectors('', '', '');
+    }
+
+    async function sendTempOrder(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editingOrderId').value;
+      const lineName = document.getElementById('tLineName').value.trim();
+      const dispatchDate = document.getElementById('tDate').value;
+      const departureTime = document.getElementById('tTime').value;
+      const destinationName = document.getElementById('tDestName').value.trim();
+      const destinationAddress = document.getElementById('tDestAddress').value.trim();
+      const vehicleNo = document.getElementById('tVehicleSelect').value;
+      const assignedDriverId = document.getElementById('tDriverSelect').value;
+
+      if (!vehicleNo || !assignedDriverId) {
+        return showToast('请指定车辆与司机');
+      }
+      const { busyVehicles, busyDrivers } = getOccupiedResources(editId);
+      if (busyVehicles.has(vehicleNo)) return showToast(`车辆「${vehicleNo}」当前已被其他未完成订单占用`);
+      if (busyDrivers.has(assignedDriverId)) return showToast('所选司机当前已有未完成订单');
+
+      const nowIso = new Date().toISOString();
+      if (editId) {
+        const idx = state.orders.findIndex(o => o.id === editId);
+        if (idx !== -1) {
+          const old = state.orders[idx];
+          state.orders[idx] = {
+            ...old,
+            lineName,
+            dispatchDate,
+            departureTime,
+            destinationName,
+            destinationAddress,
+            vehicleNo,
+            assignedDriverId,
+            stops: draftStops.map(s => ({ ...s })),
+            version: (old.version || 1) + 1,
+            updatedAt: nowIso
+          };
+        }
+      } else {
+        state.orders.unshift({
+          id: 'ord-tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          orderType: 'TEMP',
+          lineName,
+          dispatchDate,
+          departureTime,
+          destinationName,
+          destinationAddress,
+          vehicleNo,
+          assignedDriverId,
+          status: 'ASSIGNED',
+          stops: draftStops.map(s => ({ ...s })),
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          completedAt: ''
+        });
+      }
+
+      state.notificationSeq = (state.notificationSeq || 0) + 1;
+      resetTempOrderForm();
+      await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送临时订单并通知司机');
+    }
+
+    // 未完成订单或历史/全部订单均可打开修改（改车/改人/改时间/改目的地/增减乘客）
+    function openOrderForEdit(orderId) {
+      const ord = (state.orders || []).find(o => o.id === orderId);
+      if (!ord) return;
+      document.getElementById('editingOrderId').value = ord.id;
+      document.getElementById('draftFormHeading').textContent = `正在修改订单：${ord.lineName}`;
+      document.getElementById('sendOrderBtn').textContent = '保存订单修改并通知司机';
+      document.getElementById('tLineName').value = ord.lineName || '';
+      document.getElementById('tDate').value = ord.dispatchDate || getDateStrOffset(0);
+      document.getElementById('tTime').value = ord.departureTime || '08:00';
+      document.getElementById('tDestName').value = ord.destinationName || '';
+      document.getElementById('tDestAddress').value = ord.destinationAddress || '';
+      draftStops = (ord.stops || []).map(s => ({ ...s }));
+      renderDraftStops();
+      renderResourceSelectors(ord.id, ord.vehicleNo || '', ord.assignedDriverId || '');
+      document.getElementById('tLineName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function statusBadgeHtml(status) {
+      if (status === 'COMPLETED') return `<span class="status-badge st-done">已完成</span>`;
+      if (status === 'IN_PROGRESS') return `<span class="status-badge st-progress">进行中（占用车/司机）</span>`;
+      return `<span class="status-badge st-assigned">已指派（占用车/司机）</span>`;
+    }
+
+    function renderActiveOrders() {
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+      const active = (state.orders || []).filter(o => o.status !== 'COMPLETED');
+      document.getElementById('activeOrdersCount').textContent = `共 ${active.length} 单`;
+      if (!active.length) {
+        document.getElementById('activeOrdersList').innerHTML = `<div style="color:var(--muted);font-size:13px;">当前无未完成订单。</div>`;
+        return;
+      }
+      document.getElementById('activeOrdersList').innerHTML = active.map(o => `
+        <div class="order-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <div>
+              <strong>${escapeHtml(o.lineName)}</strong>
+              <span style="font-size:12px;color:var(--muted);">[${o.orderType === 'TEMP' ? '临时单' : '常规单'} · v${o.version || 1}]</span>
+              ${statusBadgeHtml(o.status)}
+            </div>
+            <button class="btn" type="button" onclick="openOrderForEdit('${escapeAttr(o.id)}')">修改订单</button>
+          </div>
+          <div style="font-size:12.5px;margin-top:5px;color:#374151;">
+            📅 ${escapeHtml(o.dispatchDate)} ${escapeHtml(o.departureTime)} · 🚗 ${escapeHtml(o.vehicleNo || '未定')} · 👨‍✈️ ${escapeHtml(driverMap.get(o.assignedDriverId) || '未定')} · 乘客 ${(o.stops || []).length} 人
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">
+            目的地：${escapeHtml(o.destinationName || '-')}（${escapeHtml(o.destinationAddress || '-')}）
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderOrderArchive() {
+      const kw = (document.getElementById('orderFilterKeyword')?.value || '').trim().toLowerCase();
+      const st = document.getElementById('orderFilterStatus')?.value || 'ALL';
+      const tp = document.getElementById('orderFilterType')?.value || 'ALL';
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, d.name]));
+
+      const filtered = (state.orders || []).filter(o => {
+        if (st !== 'ALL' && o.status !== st) return false;
+        if (tp !== 'ALL' && o.orderType !== tp) return false;
+        if (kw) {
+          const hay = [o.lineName, o.destinationName, o.destinationAddress, o.vehicleNo, driverMap.get(o.assignedDriverId), o.dispatchDate].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        document.getElementById('archiveOrdersList').innerHTML = `<div style="color:var(--muted);font-size:13px;">暂无符合条件的订单记录。</div>`;
+        return;
+      }
+
+      document.getElementById('archiveOrdersList').innerHTML = filtered.map(o => `
+        <div class="order-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <div>
+              <strong>${escapeHtml(o.lineName)}</strong>
+              <span style="font-size:12px;color:var(--muted);">[${o.orderType === 'TEMP' ? '临时单' : '常规单'}]</span>
+              ${statusBadgeHtml(o.status)}
+            </div>
+            <button class="btn" type="button" onclick="openOrderForEdit('${escapeAttr(o.id)}')">查询 / 编辑</button>
+          </div>
+          <div style="font-size:12.5px;margin-top:4px;color:#374151;">
+            📅 ${escapeHtml(o.dispatchDate)} ${escapeHtml(o.departureTime)} · 🚗 ${escapeHtml(o.vehicleNo || '-')} · 👨‍✈️ ${escapeHtml(driverMap.get(o.assignedDriverId) || '-')}
+            ${o.completedAt ? ` · 完成于 ${new Date(o.completedAt).toLocaleString('zh-CN')}` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMemberPool() {
+      const kw = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
+      const all = state.members || [];
+      const list = kw
+        ? all.filter(m => [m.name, m.phone, m.address, m.specialNeeds, m.notes].join(' ').toLowerCase().includes(kw))
+        : all;
+      document.getElementById('poolCountText').textContent = `共 ${list.length} / ${all.length} 张`;
+      if (!list.length) {
+        document.getElementById('memberPoolList').innerHTML = `<div style="padding:14px;text-align:center;color:var(--muted);font-size:12.5px;">暂无匹配会员，可点上方“新建 / 编辑长者卡片”或“批量 CSV 导入”。</div>`;
+        return;
+      }
+      document.getElementById('memberPoolList').innerHTML = list.map(m => `
+        <div class="member-card" draggable="true"
+          ondragstart="draggedMemberId='${escapeAttr(m.id)}'; event.dataTransfer.setData('text/plain', '${escapeAttr(m.id)}');">
+          <div class="member-head">
+            <span>${escapeHtml(m.name)}</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:400;">${escapeHtml(m.phone)}</span>
+          </div>
+          ${m.specialNeeds ? `<span class="tag">${escapeHtml(m.specialNeeds)}</span>` : ''}
+          <div class="member-detail">${escapeHtml(m.address || '')}</div>
+          ${m.notes ? `<div class="member-detail" style="color:var(--muted);">备注：${escapeHtml(m.notes)}</div>` : ''}
+          <div class="member-actions">
+            <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}')">加入临时单</button>
+            <button class="btn" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="editMember('${escapeAttr(m.id)}')">编辑</button>
+            <button class="btn btn-danger" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="deleteMember('${escapeAttr(m.id)}')">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      if (!state) return;
+      document.getElementById('syncStatusText').textContent =
+        `最近同步：${new Date(state.updatedAt || Date.now()).toLocaleString('zh-CN')} · 独立测试库 ${DB_ROOT_PATH}`;
+      renderFleetStatusStrip();
+      renderMemberPool();
+      renderRegularRoutes();
+      renderResourceSelectors(document.getElementById('editingOrderId').value, document.getElementById('tVehicleSelect').value, document.getElementById('tDriverSelect').value);
+      renderActiveOrders();
+      renderOrderArchive();
+      if (document.getElementById('whitelistBox').style.display !== 'none') renderWhitelistBox();
+      if (document.getElementById('vehicleBox').style.display !== 'none') renderVehicleBox();
+      if (document.getElementById('regEditorBox').style.display !== 'none') renderRegularEditorBox();
+    }
+
+    document.getElementById('dispatcherLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('authErrorText');
+      const btn = document.getElementById('loginSubmitBtn');
+      errEl.textContent = '';
+      if (!ensureFirebaseReady()) return;
+
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      btn.disabled = true;
+      btn.textContent = '验证中...';
+      try {
+        // 先读取白名单进行角色与状态校验
+        state = await loadCloudState();
+        if (isDriverEmail(email)) {
+          errEl.textContent = '司机账号无权限登录调度员端，请在司机端登录。';
+          return;
+        }
+        if (!isActiveAdminEmail(email)) {
+          errEl.textContent = '该邮箱不在已启用的管理员白名单中，禁止登录。';
+          return;
+        }
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (err) {
+        errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || '认证错误') + '）。';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '登录调度员端';
+      }
+    });
+
+    async function logoutDispatcher() {
+      if (auth) await auth.signOut();
+    }
+
+    (function initAuth() {
+      if (!ensureFirebaseReady()) return;
+      auth.onAuthStateChanged(async (user) => {
+        currentUser = user || null;
+        if (!user) {
+          document.getElementById('appShell').style.display = 'none';
+          document.getElementById('authScreen').style.display = 'flex';
+          return;
+        }
+        state = await loadCloudState();
+        const uEmail = (user.email || '').toLowerCase();
+        if (isDriverEmail(uEmail) || !isActiveAdminEmail(uEmail)) {
+          await auth.signOut();
+          document.getElementById('authScreen').style.display = 'flex';
+          document.getElementById('appShell').style.display = 'none';
+          document.getElementById('authErrorText').textContent = '当前账号不是启用的管理员白名单身份，已自动登出。';
+          return;
+        }
+
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('appShell').style.display = 'block';
+        document.getElementById('currentUserBadge').textContent = '管理员：' + user.email;
+
+        renderDestinationSelect();
+        resetTempOrderForm();
+        await runAutoRegularPushIfDue(true);
+        renderAll();
+
+        if (!isSubscribed) {
+          isSubscribed = true;
+          dbRef.on('value', async (snap) => {
+            if (!snap.val()) return;
+            state = normalizeState(snap.val());
+            await runAutoRegularPushIfDue(true);
+            renderAll();
+          });
+          setInterval(() => runAutoRegularPushIfDue(true), 60000);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
