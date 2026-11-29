@@ -292,6 +292,53 @@
       background: var(--primary-soft);
       border-color: var(--primary);
     }
+    .temp-stop-box {
+      border: 1px solid #bfdbfe;
+      background: #f8fbff;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .temp-stop-box.drag-over {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      border-style: dashed;
+    }
+    .temp-stop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .temp-stop-title {
+      font-weight: 800;
+      font-size: 13.5px;
+      color: var(--primary);
+    }
+    .temp-passenger-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-top: 6px;
+      font-size: 12.5px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .temp-dest-chip {
+      display: inline-block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: #374151;
+      background: #f3f4f6;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
     .stop-row {
       display: flex;
       justify-content: space-between;
@@ -680,28 +727,6 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label for="destSearchInput">常用目的地（50个预设 · 搜索筛选）</label>
-                <input class="input" id="destSearchInput" placeholder="输入关键词筛选50个目的地..." oninput="renderDestinationSelect()" />
-              </div>
-              <div class="form-group">
-                <label for="destSelect">选择常用目的地点（自动填充详细地址）</label>
-                <select class="select" id="destSelect" onchange="onSelectDestination()"></select>
-              </div>
-            </div>
-
-            <div class="grid-3">
-              <div class="form-group">
-                <label for="tDestName">目的地点名称 *</label>
-                <input class="input" id="tDestName" required placeholder="例如：晚晴长者公寓" />
-              </div>
-              <div class="form-group" style="grid-column: span 2;">
-                <label for="tDestAddress">详细地址（自动填充，支持手动微调，仅作用于当前订单）*</label>
-                <input class="input" id="tDestAddress" required placeholder="选择常用目的地后自动填充详细地址" />
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
                 <label for="tVehicleSelect">指定车辆（占用中不可选）*</label>
                 <select class="select" id="tVehicleSelect" required></select>
               </div>
@@ -711,18 +736,16 @@
               </div>
             </div>
 
-            <div class="drop-zone" id="tempDropZone"
-              ondragover="event.preventDefault(); this.classList.add('drag-over');"
-              ondragleave="this.classList.remove('drag-over');"
-              ondrop="handleDropToDraft(event)">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-                <strong style="font-size:13px;">临时线路乘客列表（仅保留姓名与电话，不含地址/特殊需要/备注）</strong>
-                <span style="font-size:12px;color:var(--muted);">可将左侧会员卡片拖入此处，或点卡片“加入临时单”</span>
+            <div style="margin:10px 0 6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong style="font-size:13.5px;">临时线路站点列表（支持添加多个站点 · 各站独立目的地与乘客）</strong>
+                <div style="font-size:12px;color:var(--muted);">拖入人员仅保留“姓名”与“电话”，地址自动使用该站点所选目的地地址；新加站点选新目的地后，拖入人员去新目的地</div>
               </div>
-              <div id="draftStopsList"></div>
+              <button class="btn btn-primary" type="button" onclick="addTempStop()">+ 添加站点</button>
             </div>
+            <div id="tempStopsContainer"></div>
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
               <button class="btn btn-primary" type="submit" id="sendOrderBtn" style="flex:1;min-width:160px;">发送订单</button>
               <button class="btn" type="button" onclick="resetTempOrderForm()">重置表单</button>
             </div>
@@ -1675,24 +1698,92 @@
       }).join('');
     }
 
-    function renderDestinationSelect() {
-      const kw = (document.getElementById('destSearchInput')?.value || '').trim().toLowerCase();
-      const sel = document.getElementById('destSelect');
-      if (!sel) return;
-      const list = DESTINATIONS.filter(d => !kw || d.name.toLowerCase().includes(kw) || d.address.toLowerCase().includes(kw));
-      sel.innerHTML = `<option value="">-- 请选择常用目的地（共 ${DESTINATIONS.length} 个）--</option>` +
-        list.map((d) => {
-          const realIdx = DESTINATIONS.indexOf(d);
-          return `<option value="${realIdx}">${escapeHtml(d.name)}</option>`;
-        }).join('');
+    function createEmptyTempStop(stopIdx = 0) {
+      return {
+        id: 'tstop-' + Date.now() + '-' + stopIdx + '-' + Math.random().toString(36).slice(2, 5),
+        searchKw: '',
+        selectedDestIdx: '',
+        destinationName: '',
+        destinationAddress: '',
+        passengers: []
+      };
     }
 
-    function onSelectDestination() {
-      const idx = Number(document.getElementById('destSelect').value);
-      if (Number.isNaN(idx) || !DESTINATIONS[idx]) return;
-      const item = DESTINATIONS[idx];
-      document.getElementById('tDestName').value = item.name.replace(/^\d+\.\s*/, '');
-      document.getElementById('tDestAddress').value = item.address;
+    function ensureDraftStopsInitialized() {
+      if (!Array.isArray(draftStops) || !draftStops.length) {
+        draftStops = [createEmptyTempStop(0)];
+      }
+    }
+
+    function addTempStop() {
+      ensureDraftStopsInitialized();
+      draftStops.push(createEmptyTempStop(draftStops.length));
+      renderDraftStops();
+      showToast(`已添加站点 #${draftStops.length}，请为该站点选择目的地`);
+    }
+
+    function removeTempStop(stopIdx) {
+      if (draftStops.length <= 1) {
+        return showToast('临时订单至少需保留 1 个站点');
+      }
+      draftStops.splice(stopIdx, 1);
+      renderDraftStops();
+    }
+
+    function moveTempStop(stopIdx, delta) {
+      const target = stopIdx + delta;
+      if (target < 0 || target >= draftStops.length) return;
+      const tmp = draftStops[stopIdx];
+      draftStops[stopIdx] = draftStops[target];
+      draftStops[target] = tmp;
+      renderDraftStops();
+    }
+
+    function syncStopPassengersAddress(stopObj) {
+      const addr = (stopObj.destinationAddress || '').trim();
+      const destName = (stopObj.destinationName || '').trim();
+      stopObj.passengers = (stopObj.passengers || []).map(p => ({
+        memberId: p.memberId,
+        name: p.name,
+        phone: p.phone,
+        destinationName: destName,
+        address: addr,
+        pickedUp: Boolean(p.pickedUp),
+        pickedUpAt: p.pickedUpAt || '',
+        mealDelivered: Boolean(p.mealDelivered),
+        updatedAt: p.updatedAt || ''
+      }));
+    }
+
+    function onTempStopSearchInput(stopIdx, val) {
+      const st = draftStops[stopIdx];
+      if (!st) return;
+      st.searchKw = val;
+      renderDraftStops();
+    }
+
+    function onTempStopSelectDestination(stopIdx, rawVal) {
+      const st = draftStops[stopIdx];
+      if (!st) return;
+      st.selectedDestIdx = rawVal;
+      const idx = Number(rawVal);
+      if (!Number.isNaN(idx) && rawVal !== '' && DESTINATIONS[idx]) {
+        const item = DESTINATIONS[idx];
+        st.destinationName = item.name.replace(/^\d+\.\s*/, '');
+        st.destinationAddress = item.address;
+        syncStopPassengersAddress(st);
+      }
+      renderDraftStops();
+    }
+
+    function onTempStopFieldChange(stopIdx, field, val) {
+      const st = draftStops[stopIdx];
+      if (!st) return;
+      st[field] = val;
+      if (field === 'destinationAddress' || field === 'destinationName') {
+        syncStopPassengersAddress(st);
+      }
+      renderDraftStops();
     }
 
     function renderResourceSelectors(editOrderId = '', currentV = '', currentD = '') {
@@ -1713,67 +1804,226 @@
       }).join('');
     }
 
-    function addMemberToDraft(memberId) {
+    function addMemberToDraft(memberId, stopIdx = 0) {
+      ensureDraftStopsInitialized();
+      const targetIdx = (typeof stopIdx === 'number' && draftStops[stopIdx]) ? stopIdx : 0;
+      const st = draftStops[targetIdx];
       const m = (state.members || []).find(x => x.id === memberId);
-      if (!m) return;
-      if (draftStops.some(s => s.memberId === m.id)) {
-        return showToast(`${m.name} 已在当前临时线路中`);
+      if (!m || !st) return;
+
+      const alreadyInStop = (st.passengers || []).some(p => p.memberId === m.id);
+      if (alreadyInStop) {
+        return showToast(`${m.name} 已在站点 #${targetIdx + 1} 中`);
       }
-      draftStops.push({
+
+      const stopAddr = (st.destinationAddress || '').trim();
+      const stopDestName = (st.destinationName || '').trim();
+      st.passengers.push({
         memberId: m.id,
         name: m.name,
         phone: m.phone,
-        address: m.address || '',
+        destinationName: stopDestName,
+        address: stopAddr,
         pickedUp: false,
         pickedUpAt: '',
         mealDelivered: false,
         updatedAt: ''
       });
       renderDraftStops();
-      showToast(`已加入 ${m.name}（仅姓名与电话）`);
+      showToast(
+        stopAddr
+          ? `已将 ${m.name} 加入站点 #${targetIdx + 1}（仅姓名与电话 · 前往：${stopAddr}）`
+          : `已将 ${m.name} 加入站点 #${targetIdx + 1}（仅姓名与电话，请先选择该站点目的地）`
+      );
     }
 
-    function handleDropToDraft(e) {
+    function handleDropToDraftStop(e, stopIdx) {
       e.preventDefault();
       e.currentTarget.classList.remove('drag-over');
       const mid = e.dataTransfer?.getData('text/plain') || draggedMemberId;
-      if (mid) addMemberToDraft(mid);
+      if (mid) addMemberToDraft(mid, stopIdx);
       draggedMemberId = null;
     }
 
-    function moveDraftStop(idx, delta) {
-      const target = idx + delta;
-      if (target < 0 || target >= draftStops.length) return;
-      const tmp = draftStops[idx];
-      draftStops[idx] = draftStops[target];
-      draftStops[target] = tmp;
+    function moveStopPassenger(stopIdx, pIdx, delta) {
+      const st = draftStops[stopIdx];
+      if (!st || !Array.isArray(st.passengers)) return;
+      const target = pIdx + delta;
+      if (target < 0 || target >= st.passengers.length) return;
+      const tmp = st.passengers[pIdx];
+      st.passengers[pIdx] = st.passengers[target];
+      st.passengers[target] = tmp;
       renderDraftStops();
     }
 
-    function removeDraftStop(idx) {
-      draftStops.splice(idx, 1);
+    function removeStopPassenger(stopIdx, pIdx) {
+      const st = draftStops[stopIdx];
+      if (!st || !Array.isArray(st.passengers)) return;
+      st.passengers.splice(pIdx, 1);
       renderDraftStops();
     }
 
     function renderDraftStops() {
-      const box = document.getElementById('draftStopsList');
-      if (!draftStops.length) {
-        box.innerHTML = `<div style="padding:12px;text-align:center;color:var(--muted);font-size:12.5px;">暂无乘客，请从左侧人员卡片池拖拽或点击“加入临时单”</div>`;
+      ensureDraftStopsInitialized();
+      const box = document.getElementById('tempStopsContainer');
+      if (!box) return;
+
+      box.innerHTML = draftStops.map((st, sIdx) => {
+        const kw = (st.searchKw || '').trim().toLowerCase();
+        const filteredDest = DESTINATIONS.filter(
+          d => !kw || d.name.toLowerCase().includes(kw) || d.address.toLowerCase().includes(kw)
+        );
+        const destOpts = `<option value="">-- 请选择常用目的地（共 ${DESTINATIONS.length} 个）--</option>` +
+          filteredDest.map(d => {
+            const realIdx = DESTINATIONS.indexOf(d);
+            const selected = String(st.selectedDestIdx) === String(realIdx) ? 'selected' : '';
+            return `<option value="${realIdx}" ${selected}>${escapeHtml(d.name)}</option>`;
+          }).join('');
+
+        const passengers = st.passengers || [];
+        const activeAddr = (st.destinationAddress || '').trim();
+        const passengersHtml = !passengers.length
+          ? `<div style="padding:10px;text-align:center;color:var(--muted);font-size:12.5px;">暂无乘客，请将左侧人员卡片拖入本站点（仅保留姓名与电话，自动使用本站点目的地地址）</div>`
+          : passengers.map((p, pIdx) => `
+              <div class="temp-passenger-row">
+                <div>
+                  <strong>#${pIdx + 1} ${escapeHtml(p.name)}</strong>
+                  <span style="color:var(--muted);margin-left:8px;">${escapeHtml(p.phone || '-')}</span>
+                  <div class="temp-dest-chip">
+                    目的地：${escapeHtml(st.destinationName || '未选目的地')} · 地址：${escapeHtml(activeAddr || '未填地址')}
+                  </div>
+                </div>
+                <div style="display:flex;gap:4px;">
+                  <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveStopPassenger(${sIdx}, ${pIdx}, -1)" ${pIdx === 0 ? 'disabled' : ''}>↑</button>
+                  <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveStopPassenger(${sIdx}, ${pIdx}, 1)" ${pIdx === passengers.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button class="btn btn-danger" type="button" style="padding:2px 6px;font-size:11px;" onclick="removeStopPassenger(${sIdx}, ${pIdx})">移出</button>
+                </div>
+              </div>
+            `).join('');
+
+        return `
+          <div class="temp-stop-box"
+            ondragover="event.preventDefault(); this.classList.add('drag-over');"
+            ondragleave="this.classList.remove('drag-over');"
+            ondrop="handleDropToDraftStop(event, ${sIdx})">
+            <div class="temp-stop-header">
+              <span class="temp-stop-title">站点 #${sIdx + 1}（${passengers.length} 人）</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="moveTempStop(${sIdx}, -1)" ${sIdx === 0 ? 'disabled' : ''}>↑ 上移</button>
+                <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="moveTempStop(${sIdx}, 1)" ${sIdx === draftStops.length - 1 ? 'disabled' : ''}>↓ 下移</button>
+                <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="removeTempStop(${sIdx})" ${draftStops.length <= 1 ? 'disabled' : ''}>删除站点</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>搜索常用目的地（50个预设）</label>
+                <input class="input input-sm" value="${escapeAttr(st.searchKw || '')}" placeholder="输入关键词如：丰建伟、晚晴..." oninput="onTempStopSearchInput(${sIdx}, this.value)" />
+              </div>
+              <div class="form-group">
+                <label>选择常用目的地点（自动带入地址）</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" onchange="onTempStopSelectDestination(${sIdx}, this.value)">
+                  ${destOpts}
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label>站点目的地点名称 *</label>
+                <input class="input input-sm" required value="${escapeAttr(st.destinationName || '')}" placeholder="例如：丰建伟综合诊所" oninput="onTempStopFieldChange(${sIdx}, 'destinationName', this.value)" />
+              </div>
+              <div class="form-group" style="grid-column: span 2;">
+                <label>站点目的地地址（本站点所有人员均去此地址）*</label>
+                <input class="input input-sm" required value="${escapeAttr(st.destinationAddress || '')}" placeholder="选择目的地后自动带入，例如：9180 Bellaire Blvd, Houston, TX 77036" oninput="onTempStopFieldChange(${sIdx}, 'destinationAddress', this.value)" />
+              </div>
+            </div>
+
+            <div class="drop-zone" style="margin:6px 0 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <strong style="font-size:12.5px;">站点 #${sIdx + 1} 乘客列表（仅姓名与电话 · 地址统一为本站点目的地）</strong>
+                <span style="font-size:11.5px;color:var(--muted);">拖入会员卡片至此站点</span>
+              </div>
+              ${passengersHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function flattenTempStopsToOrderStops(stopsList) {
+      const flat = [];
+      (stopsList || []).forEach((st, sIdx) => {
+        const destName = (st.destinationName || '').trim();
+        const destAddr = (st.destinationAddress || '').trim();
+        (st.passengers || []).forEach(p => {
+          flat.push({
+            memberId: p.memberId,
+            name: p.name,
+            phone: p.phone,
+            stopIndex: sIdx + 1,
+            destinationName: destName,
+            address: destAddr,
+            pickedUp: Boolean(p.pickedUp),
+            pickedUpAt: p.pickedUpAt || '',
+            mealDelivered: Boolean(p.mealDelivered),
+            updatedAt: p.updatedAt || ''
+          });
+        });
+      });
+      return flat;
+    }
+
+    function rebuildDraftStopsFromOrder(ord) {
+      const existingStops = Array.isArray(ord.stops) ? ord.stops : [];
+      if (!existingStops.length) {
+        draftStops = [{
+          id: 'tstop-edit-0',
+          searchKw: '',
+          selectedDestIdx: '',
+          destinationName: ord.destinationName || '',
+          destinationAddress: ord.destinationAddress || '',
+          passengers: []
+        }];
         return;
       }
-      box.innerHTML = draftStops.map((s, idx) => `
-        <div class="stop-row">
-          <div>
-            <strong>#${idx + 1} ${escapeHtml(s.name)}</strong>
-            <span style="color:var(--muted);margin-left:8px;">${escapeHtml(s.phone)}</span>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveDraftStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
-            <button class="btn" type="button" style="padding:2px 6px;font-size:11px;" onclick="moveDraftStop(${idx}, 1)" ${idx === draftStops.length - 1 ? 'disabled' : ''}>↓</button>
-            <button class="btn btn-danger" type="button" style="padding:2px 6px;font-size:11px;" onclick="removeDraftStop(${idx})">移出</button>
-          </div>
-        </div>
-      `).join('');
+
+      const grouped = [];
+      const keyMap = new Map();
+      existingStops.forEach((s, idx) => {
+        const dName = s.destinationName || ord.destinationName || '';
+        const dAddr = s.address || ord.destinationAddress || '';
+        const groupKey = `${s.stopIndex || ''}||${dName}||${dAddr}`;
+        let grp = keyMap.get(groupKey);
+        if (!grp) {
+          grp = {
+            id: 'tstop-edit-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+            searchKw: '',
+            selectedDestIdx: '',
+            destinationName: dName,
+            destinationAddress: dAddr,
+            passengers: []
+          };
+          const presetIdx = DESTINATIONS.findIndex(
+            d => d.address === dAddr || d.name.replace(/^\d+\.\s*/, '') === dName
+          );
+          if (presetIdx >= 0) grp.selectedDestIdx = String(presetIdx);
+          keyMap.set(groupKey, grp);
+          grouped.push(grp);
+        }
+        grp.passengers.push({
+          memberId: s.memberId,
+          name: s.name,
+          phone: s.phone,
+          destinationName: dName,
+          address: dAddr,
+          pickedUp: Boolean(s.pickedUp),
+          pickedUpAt: s.pickedUpAt || '',
+          mealDelivered: Boolean(s.mealDelivered),
+          updatedAt: s.updatedAt || ''
+        });
+      });
+      draftStops = grouped;
     }
 
     function resetTempOrderForm() {
@@ -1783,22 +2033,18 @@
       document.getElementById('tLineName').value = `临时单-${String((state?.orders?.length || 0) + 1).padStart(2, '0')}`;
       document.getElementById('tDate').value = getDateStrOffset(0);
       document.getElementById('tTime').value = '10:00';
-      document.getElementById('destSelect').value = '';
-      document.getElementById('tDestName').value = '';
-      document.getElementById('tDestAddress').value = '';
-      draftStops = [];
+      draftStops = [createEmptyTempStop(0)];
       renderDraftStops();
       renderResourceSelectors('', '', '');
     }
 
     async function sendTempOrder(e) {
       e.preventDefault();
+      ensureDraftStopsInitialized();
       const editId = document.getElementById('editingOrderId').value;
       const lineName = document.getElementById('tLineName').value.trim();
       const dispatchDate = document.getElementById('tDate').value;
       const departureTime = document.getElementById('tTime').value;
-      const destinationName = document.getElementById('tDestName').value.trim();
-      const destinationAddress = document.getElementById('tDestAddress').value.trim();
       const vehicleNo = document.getElementById('tVehicleSelect').value;
       const assignedDriverId = document.getElementById('tDriverSelect').value;
 
@@ -1809,7 +2055,25 @@
       if (busyVehicles.has(vehicleNo)) return showToast(`车辆「${vehicleNo}」当前已被其他未完成订单占用`);
       if (busyDrivers.has(assignedDriverId)) return showToast('所选司机当前已有未完成订单');
 
+      for (let i = 0; i < draftStops.length; i++) {
+        const st = draftStops[i];
+        if (!(st.destinationName || '').trim() || !(st.destinationAddress || '').trim()) {
+          return showToast(`请完善站点 #${i + 1} 的目的地点名称与详细地址`);
+        }
+        syncStopPassengersAddress(st);
+      }
+
+      const firstStop = draftStops[0] || {};
+      const summaryDestName = draftStops.length > 1
+        ? `${firstStop.destinationName}等共${draftStops.length}个站点`
+        : (firstStop.destinationName || '');
+      const summaryDestAddr = draftStops.length > 1
+        ? draftStops.map((s, idx) => `#${idx + 1} ${s.destinationName}: ${s.destinationAddress}`).join(' | ')
+        : (firstStop.destinationAddress || '');
+
+      const flattenedStops = flattenTempStopsToOrderStops(draftStops);
       const nowIso = new Date().toISOString();
+
       if (editId) {
         const idx = state.orders.findIndex(o => o.id === editId);
         if (idx !== -1) {
@@ -1819,11 +2083,12 @@
             lineName,
             dispatchDate,
             departureTime,
-            destinationName,
-            destinationAddress,
+            destinationName: summaryDestName,
+            destinationAddress: summaryDestAddr,
+            tempStops: JSON.parse(JSON.stringify(draftStops)),
             vehicleNo,
             assignedDriverId,
-            stops: draftStops.map(s => ({ ...s })),
+            stops: flattenedStops,
             version: (old.version || 1) + 1,
             updatedAt: nowIso
           };
@@ -1835,12 +2100,13 @@
           lineName,
           dispatchDate,
           departureTime,
-          destinationName,
-          destinationAddress,
+          destinationName: summaryDestName,
+          destinationAddress: summaryDestAddr,
+          tempStops: JSON.parse(JSON.stringify(draftStops)),
           vehicleNo,
           assignedDriverId,
           status: 'ASSIGNED',
-          stops: draftStops.map(s => ({ ...s })),
+          stops: flattenedStops,
           version: 1,
           createdAt: nowIso,
           updatedAt: nowIso,
@@ -1851,7 +2117,7 @@
 
       state.notificationSeq = (state.notificationSeq || 0) + 1;
       resetTempOrderForm();
-      await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送临时订单并通知司机');
+      await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送多站点临时订单并通知司机');
     }
 
     function openOrderForEdit(orderId) {
@@ -1863,9 +2129,7 @@
       document.getElementById('tLineName').value = ord.lineName || '';
       document.getElementById('tDate').value = ord.dispatchDate || getDateStrOffset(0);
       document.getElementById('tTime').value = ord.departureTime || '08:00';
-      document.getElementById('tDestName').value = ord.destinationName || '';
-      document.getElementById('tDestAddress').value = ord.destinationAddress || '';
-      draftStops = (ord.stops || []).map(s => ({ ...s }));
+      rebuildDraftStopsFromOrder(ord);
       renderDraftStops();
       renderResourceSelectors(ord.id, ord.vehicleNo || '', ord.assignedDriverId || '');
       document.getElementById('tLineName').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1929,8 +2193,11 @@
             const timeTip = s.pickedUp && (s.pickedUpAt || s.updatedAt)
               ? ` (${new Date(s.pickedUpAt || s.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })})`
               : '';
+            const destTip = (order.orderType === 'TEMP' && (s.destinationName || s.address))
+              ? ` → ${s.destinationName || ''}${s.address ? ' (' + s.address + ')' : ''}`
+              : '';
             return `<span class="pickup-pill ${s.pickedUp ? 'pickup-yes' : 'pickup-no'}">
-              ${s.pickedUp ? '✓ 已接送' : '未接送'} · ${escapeHtml(s.name)}${escapeHtml(timeTip)}
+              ${s.pickedUp ? '✓ 已接送' : '未接送'} · ${escapeHtml(s.name)}${escapeHtml(destTip)}${escapeHtml(timeTip)}
             </span>`;
           }).join('')}
         </div>
@@ -2077,7 +2344,7 @@
       ];
       const rows = list.map(o => {
         const stopsSummary = (o.stops || [])
-          .map(s => `${s.name}(${s.phone || ''}):${s.pickedUp ? '已接送' : '未接送'}`)
+          .map(s => `${s.name}(${s.phone || ''})→${s.destinationName || ''}:${s.pickedUp ? '已接送' : '未接送'}`)
           .join('；');
         return [
           o.id,
@@ -2155,7 +2422,7 @@
             ${m.notes ? `<div class="member-detail" style="color:var(--muted);">备注：${escapeHtml(m.notes)}</div>` : ''}
             ${badgesHtml}
             <div class="member-actions">
-              <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}')">加入临时单</button>
+              <button class="btn btn-primary" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="addMemberToDraft('${escapeAttr(m.id)}', 0)">加入临时单</button>
               <button class="btn" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="editMember('${escapeAttr(m.id)}')">编辑</button>
               <button class="btn btn-danger" type="button" style="padding:4px 8px;font-size:11.5px;" onclick="deleteMember('${escapeAttr(m.id)}')">删除</button>
             </div>
@@ -2257,7 +2524,6 @@
         document.getElementById('appShell').style.display = 'block';
         document.getElementById('currentUserBadge').textContent = '管理员：' + user.email;
 
-        renderDestinationSelect();
         resetTempOrderForm();
         await runAutoRegularPushIfDue(true);
         renderAll();

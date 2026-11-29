@@ -501,13 +501,15 @@
         ? `<div class="card" style="text-align:center;color:var(--muted);">当前订单暂无乘客站点</div>`
         : stops.map((s, idx) => {
             const stopAddr = s.address || order.destinationAddress || '';
+            const destLabel = s.destinationName || order.destinationName || '';
             const telHref = buildTelHref(s.phone);
             const navHref = buildNavHref(stopAddr);
             return `
               <div class="stop-card">
                 <div class="stop-title">#${idx + 1} ${escapeHtml(s.name)}</div>
                 <div class="stop-meta"><strong>电话：</strong>${escapeHtml(s.phone || '-')}</div>
-                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || order.destinationName || '-')}</div>
+                ${destLabel ? `<div class="stop-meta"><strong>目的地：</strong>${escapeHtml(destLabel)}</div>` : ''}
+                <div class="stop-meta"><strong>地址：</strong>${escapeHtml(stopAddr || '-')}</div>
                 <div class="four-btn-grid">
                   <a class="quick-btn call-btn ${telHref ? '' : 'disabled'}" href="${escapeAttr(telHref || '#')}">📞 一键呼叫</a>
                   <a class="quick-btn ${navHref ? '' : 'disabled'}" href="${escapeAttr(navHref || '#')}" target="_blank" rel="noopener noreferrer">🧭 一键导航</a>
