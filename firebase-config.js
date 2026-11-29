@@ -1,13 +1,13 @@
 // 调度系统测试版 · 独立 Firebase 配置与初始化数据
 // 请替换为新建 Firebase 测试项目的真实 Web 应用配置
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_TEST_FIREBASE_API_KEY",
-  authDomain: "YOUR_TEST_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_TEST_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_TEST_PROJECT_ID",
-  storageBucket: "YOUR_TEST_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCDoyuMK5fAjlrsFq1OcNaXsSPMmlr70SE",
+  authDomain: "fleet-dispatch-test-v3.firebaseapp.com",
+  databaseURL: "https://fleet-dispatch-test-v3-default-rtdb.firebaseio.com/",
+  projectId: "fleet-dispatch-test-v3",
+  storageBucket: "fleet-dispatch-test-v3.firebasestorage.app",
+  messagingSenderId: "520618259514",
+  appId: "1:520618259514:web:6e61aecab0d43b9abeb103"
 };
 
 // 50 个常用目的地点预设（支持搜索与下拉选择，选中后自动填充详细地址）
