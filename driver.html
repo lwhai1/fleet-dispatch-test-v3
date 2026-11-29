@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+with open("driver.html", "w", encoding="utf-8") as f:
+    f.write("""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -272,6 +273,7 @@
     let state = null;
     let currentUser = null;
     let currentDriver = null;
+    let currentDriverIndex = -1;
     let hasPendingNotification = false;
     let isSubscribed = false;
     let toastTimer = null;
@@ -318,17 +320,59 @@
       return normalizeState(snap.val());
     }
 
-    async function saveCloudState(msg) {
-      state = normalizeState(state);
-      state.updatedAt = new Date().toISOString();
-      await dbRef.set(state);
+    function findDriverEntryByEmail(email) {
+      const norm = String(email || '').trim().toLowerCase();
+      const drivers = state?.drivers || [];
+      for (let i = 0; i < drivers.length; i++) {
+        const d = drivers[i];
+        if (d && String(d.email || '').trim().toLowerCase() === norm) {
+          return { index: i, driver: d };
+        }
+      }
+      return { index: -1, driver: null };
+    }
+
+    function findDriverByEmail(email) {
+      return findDriverEntryByEmail(email).driver;
+    }
+
+    function findOrderEntryById(orderId) {
+      const orders = state?.orders || [];
+      for (let i = 0; i < orders.length; i++) {
+        const o = orders[i];
+        if (o && o.id === orderId) {
+          return { index: i, order: o };
+        }
+      }
+      return { index: -1, order: null };
+    }
+
+    async function markCurrentDriverPasswordSet(msg) {
+      if (!currentDriver || currentDriverIndex < 0) return;
+      currentDriver.passwordSet = true;
+      if (state && Array.isArray(state.drivers) && state.drivers[currentDriverIndex]) {
+        state.drivers[currentDriverIndex].passwordSet = true;
+      }
+      const now = new Date().toISOString();
+      await dbRef.child(`drivers/${currentDriverIndex}`).update({
+        passwordSet: true,
+        lastLoginAt: now,
+        updatedAt: now
+      });
       renderWorkspace();
       if (msg) showToast(msg);
     }
 
-    function findDriverByEmail(email) {
-      const norm = String(email || '').trim().toLowerCase();
-      return (state?.drivers || []).find(d => String(d.email || '').trim().toLowerCase() === norm) || null;
+    async function saveDriverOrderNode(orderIndex, orderObj, msg) {
+      if (orderIndex < 0 || !orderObj) return;
+      const now = new Date().toISOString();
+      orderObj.updatedAt = now;
+      if (currentDriver?.email && !orderObj.assignedDriverEmail) {
+        orderObj.assignedDriverEmail = currentDriver.email;
+      }
+      await dbRef.child(`orders/${orderIndex}`).update(orderObj);
+      renderWorkspace();
+      if (msg) showToast(msg);
     }
 
     function getDriverNearestOrder(driverId) {
@@ -377,30 +421,33 @@
     }
 
     async function startOrder(orderId) {
-      const ord = (state.orders || []).find(o => o.id === orderId);
-      if (!ord || ord.status === 'COMPLETED') return;
+      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
+      if (!ord || ordIdx < 0 || ord.status === 'COMPLETED') return;
       ord.status = 'IN_PROGRESS';
-      ord.updatedAt = new Date().toISOString();
-      await saveCloudState('订单已开始（进行中）');
+      await saveDriverOrderNode(ordIdx, ord, '订单已开始（进行中）');
     }
 
     async function completeOrder(orderId) {
-      const ord = (state.orders || []).find(o => o.id === orderId);
-      if (!ord) return;
+      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
+      if (!ord || ordIdx < 0) return;
+      const now = new Date().toISOString();
       ord.status = 'COMPLETED';
-      ord.completedAt = new Date().toISOString();
-      ord.updatedAt = ord.completedAt;
-      await saveCloudState('订单已完成，车辆与司机已释放为空闲');
+      ord.completedAt = now;
+      await saveDriverOrderNode(ordIdx, ord, '订单已完成，车辆与司机已释放为空闲');
     }
 
     async function toggleStopFlag(orderId, stopIdx, field) {
-      const ord = (state.orders || []).find(o => o.id === orderId);
-      if (!ord || !ord.stops || !ord.stops[stopIdx]) return;
+      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
+      if (!ord || ordIdx < 0 || !ord.stops || !ord.stops[stopIdx]) return;
       if (ord.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
       const st = ord.stops[stopIdx];
       st[field] = !st[field];
       st.updatedAt = new Date().toISOString();
-      await saveCloudState(field === 'pickedUp' ? '已更新接送状态' : '已更新送餐状态');
+      await saveDriverOrderNode(
+        ordIdx,
+        ord,
+        field === 'pickedUp' ? '已更新接送状态' : '已更新送餐状态'
+      );
     }
 
     function buildTelHref(phone) {
@@ -502,31 +549,28 @@
       btn.textContent = '验证中...';
       try {
         if (!isSettingFirstPwd && pwd) {
-          // 已有密码的司机先认证登录，再读取数据库校验白名单与启用状态
           const cred = await auth.signInWithEmailAndPassword(email, pwd);
           const signedEmail = (cred.user?.email || email).trim().toLowerCase();
           state = await loadCloudState();
-          const drv = findDriverByEmail(signedEmail);
-          if (!drv) {
+          const entry = findDriverEntryByEmail(signedEmail);
+          currentDriverIndex = entry.index;
+          currentDriver = entry.driver;
+          if (!currentDriver) {
             await auth.signOut();
             errEl.textContent = '该邮箱未录入司机白名单，请联系调度员添加。';
             return;
           }
-          if (drv.active === false) {
+          if (currentDriver.active === false) {
             await auth.signOut();
             errEl.textContent = '该司机账号已停用，请联系调度员。';
             return;
           }
-          if (!drv.passwordSet) {
-            drv.passwordSet = true;
-            await saveCloudState('已登录司机端');
-          }
+          await markCurrentDriverPasswordSet('已登录司机端');
           return;
         }
 
-        // 若未输入密码或处于首次设密阶段，先尝试登录或检查是否首次设密
         if (!isSettingFirstPwd) {
-          errEl.textContent = '请输入密码；若为白名单首次登录且尚未设密，请点击下方“首次登录设置密码”。';
+          errEl.textContent = '请输入密码；若为白名单首次登录且尚未设密，请点击下方“设置密码并登录”。';
           firstBox.style.display = 'block';
           document.getElementById('existingPwdGroup').style.display = 'none';
           btn.textContent = '设置密码并登录';
@@ -542,26 +586,28 @@
         try {
           await auth.createUserWithEmailAndPassword(email, p1);
           state = await loadCloudState();
-          const drv = findDriverByEmail(email);
-          if (!drv || drv.active === false) {
+          const entry = findDriverEntryByEmail(email);
+          currentDriverIndex = entry.index;
+          currentDriver = entry.driver;
+          if (!currentDriver || currentDriver.active === false) {
             await auth.signOut();
             errEl.textContent = '该邮箱不在已启用的司机白名单中。';
             return;
           }
-          drv.passwordSet = true;
-          await saveCloudState('密码设置成功，已登录司机端');
+          await markCurrentDriverPasswordSet('密码设置成功，已登录司机端');
         } catch (createErr) {
           if (createErr?.code === 'auth/email-already-in-use') {
             await auth.signInWithEmailAndPassword(email, p1);
             state = await loadCloudState();
-            const drv = findDriverByEmail(email);
-            if (!drv || drv.active === false) {
+            const entry = findDriverEntryByEmail(email);
+            currentDriverIndex = entry.index;
+            currentDriver = entry.driver;
+            if (!currentDriver || currentDriver.active === false) {
               await auth.signOut();
               errEl.textContent = '该邮箱不在已启用的司机白名单中。';
               return;
             }
-            drv.passwordSet = true;
-            await saveCloudState('已登录司机端');
+            await markCurrentDriverPasswordSet('已登录司机端');
           } else {
             errEl.textContent = '设置密码失败：' + (createErr?.code || createErr?.message || '认证错误');
           }
@@ -576,6 +622,11 @@
 
     document.getElementById('refreshBtn').addEventListener('click', async () => {
       state = await loadCloudState();
+      if (currentDriver?.email) {
+        const entry = findDriverEntryByEmail(currentDriver.email);
+        currentDriverIndex = entry.index;
+        currentDriver = entry.driver;
+      }
       checkNotificationState();
       acknowledgeAndRefresh();
     });
@@ -603,6 +654,7 @@
         currentUser = user || null;
         if (!user) {
           currentDriver = null;
+          currentDriverIndex = -1;
           document.getElementById('driverAppShell').style.display = 'none';
           document.getElementById('driverAuthScreen').style.display = 'flex';
           return;
@@ -618,15 +670,16 @@
           return;
         }
 
-        const drv = findDriverByEmail(user.email);
-        if (!drv || drv.active === false) {
+        const entry = findDriverEntryByEmail(user.email);
+        currentDriverIndex = entry.index;
+        currentDriver = entry.driver;
+        if (!currentDriver || currentDriver.active === false) {
           await auth.signOut();
           document.getElementById('driverAuthScreen').style.display = 'flex';
           document.getElementById('driverAppShell').style.display = 'none';
           document.getElementById('dAuthError').textContent = '该邮箱不在已启用的司机白名单中，无法登录司机端。';
           return;
         }
-        currentDriver = drv;
         document.getElementById('driverAuthScreen').style.display = 'none';
         document.getElementById('driverAppShell').style.display = 'block';
 
@@ -638,6 +691,11 @@
           dbRef.on('value', (snap) => {
             if (!snap.val() || !currentDriver) return;
             state = normalizeState(snap.val());
+            const updatedEntry = findDriverEntryByEmail(currentDriver.email);
+            if (updatedEntry.driver) {
+              currentDriverIndex = updatedEntry.index;
+              currentDriver = updatedEntry.driver;
+            }
             checkNotificationState();
             renderWorkspace();
           });
@@ -647,3 +705,5 @@
   </script>
 </body>
 </html>
+""")
+print("Saved driver.html successfully")
