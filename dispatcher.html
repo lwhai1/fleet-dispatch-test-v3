@@ -545,6 +545,7 @@
         <button class="btn" type="button" onclick="toggleBox('regEditorBox')">常规线路管理</button>
         <a class="btn" href="./driver.html" target="_blank" rel="noopener noreferrer">打开司机端</a>
         <button class="btn btn-primary" type="button" onclick="manualRefreshAndCheckAuto()">刷新状态</button>
+        <button class="btn" type="button" onclick="changeDispatcherPassword()">修改密码</button>
         <button class="btn" type="button" onclick="logoutDispatcher()">退出登录</button>
       </div>
     </header>
@@ -2582,6 +2583,19 @@
         btn.textContent = '登录调度员端';
       }
     });
+
+    async function changeDispatcherPassword() {
+      if (!currentUser) return;
+      const nextPwd = prompt('请输入新的登录密码（至少 6 位）：');
+      if (nextPwd === null) return;
+      if (nextPwd.length < 6) return showToast('密码至少需要 6 位');
+      try {
+        await currentUser.updatePassword(nextPwd);
+        showToast('密码已修改成功');
+      } catch (err) {
+        showToast('修改失败（若登录时间较长请先退出重登）：' + (err?.code || '错误'));
+      }
+    }
 
     async function logoutDispatcher() {
       if (auth) await auth.signOut();
