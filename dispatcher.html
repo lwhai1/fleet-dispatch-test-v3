@@ -317,6 +317,24 @@
       font-size: 13.5px;
       color: var(--primary);
     }
+    .stop-dest-action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 4px;
+      margin-bottom: 8px;
+    }
+    .stop-confirmed-banner {
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
     .temp-passenger-row {
       display: flex;
       justify-content: space-between;
@@ -537,7 +555,6 @@
 
     <div class="layout">
       <div class="left-sticky">
-        <!-- 1. 默认折叠：新建 / 编辑长者（会员）卡片 -->
         <section class="panel">
           <div class="collapse-header" onclick="toggleMemberForm()">
             <span id="memberFormTitle">▶ 新建 / 编辑长者（会员）卡片</span>
@@ -574,7 +591,6 @@
           </div>
         </section>
 
-        <!-- 人员卡片池 -->
         <section class="panel pool-panel">
           <h2 class="panel-title">
             <span>人员卡片池</span>
@@ -596,7 +612,6 @@
       </div>
 
       <div>
-        <!-- 白名单管理面板 -->
         <section class="manager-box" id="whitelistBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong>白名单管理（管理员邮箱 & 司机邮箱 · 启停控制）</strong>
@@ -624,7 +639,6 @@
           </div>
         </section>
 
-        <!-- 车辆管理面板 -->
         <section class="manager-box" id="vehicleBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong>车辆名单管理</strong>
@@ -637,7 +651,6 @@
           <div id="vehicleManageList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
         </section>
 
-        <!-- 常规线路配置面板 -->
         <section class="manager-box" id="regEditorBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong>常规线路管理（指定车辆与司机 · 自动/手动发单设置 · 可拖入或选入会员）</strong>
@@ -690,7 +703,6 @@
           <div id="regularRouteEditorList"></div>
         </section>
 
-        <!-- 右侧上方：常规接送线路 -->
         <section class="panel">
           <div class="collapse-header" onclick="toggleBox('regularSectionBody')">
             <span>▾ 常规接送线路（点击折叠 / 展开 · 支持自动/手动发单、拖入会员、排序与移出）</span>
@@ -701,7 +713,6 @@
           </div>
         </section>
 
-        <!-- 右侧下方：新增临时线路 / 修改订单 -->
         <section class="panel">
           <h2 class="panel-title">
             <span id="draftFormHeading">新增临时线路</span>
@@ -752,7 +763,6 @@
           </form>
         </section>
 
-        <!-- 未完成订单区 -->
         <section class="panel">
           <h2 class="panel-title">
             <span>未完成订单（已指派 / 进行中 · 实时同步接送与起止时间）</span>
@@ -761,7 +771,6 @@
           <div id="activeOrdersList"></div>
         </section>
 
-        <!-- 历史 / 全部订单档案 -->
         <section class="panel">
           <h2 class="panel-title">
             <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
@@ -815,7 +824,8 @@
   <script>
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
-    const DESTINATIONS = SYNC.PRESET_DESTINATIONS_50 || [];
+    // 50个预设已清空，仅使用调度员手动加入常用目的地清单的数据
+    const INITIAL_PRESET_DESTINATIONS = [];
 
     let auth = null;
     let db = null;
@@ -915,6 +925,7 @@
       base.admins = base.admins || [{ id: 'adm-1', name: '系统管理员', email: 'lwhai1@gmail.com', active: true }];
       base.drivers = base.drivers || [];
       base.members = base.members || [];
+      base.savedDestinations = Array.isArray(base.savedDestinations) ? base.savedDestinations : [];
       base.regularRoutes = (base.regularRoutes || []).map(r => normalizeRegularRoute(r, today));
       base.orders = base.orders || [];
       base.autoPushLog = base.autoPushLog || {};
@@ -931,12 +942,18 @@
       s.admins = Array.isArray(s.admins) ? s.admins : d.admins;
       s.drivers = Array.isArray(s.drivers) ? s.drivers : [];
       s.members = Array.isArray(s.members) ? s.members : [];
+      s.savedDestinations = Array.isArray(s.savedDestinations) ? s.savedDestinations : [];
       s.regularRoutes = Array.isArray(s.regularRoutes)
         ? s.regularRoutes.map(r => normalizeRegularRoute(r, today))
         : d.regularRoutes;
       s.orders = Array.isArray(s.orders) ? s.orders : [];
       s.autoPushLog = (s.autoPushLog && typeof s.autoPushLog === 'object') ? s.autoPushLog : {};
       return s;
+    }
+
+    function getDestinationList() {
+      const customList = Array.isArray(state?.savedDestinations) ? state.savedDestinations : [];
+      return [...INITIAL_PRESET_DESTINATIONS, ...customList];
     }
 
     function isActiveAdminEmail(email) {
@@ -1135,8 +1152,10 @@
     }
 
     function downloadCsvTemplate() {
-      const bom = '\uFEFF';
-      const csv = '姓名,电话,地址,特殊需要,备注\n张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系\n';
+      const bom = '﻿';
+      const csv = '姓名,电话,地址,特殊需要,备注
+张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系
+';
       const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1167,9 +1186,10 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const lines = text.split(/?
+/).map(l => l.trim()).filter(Boolean);
       if (!lines.length) return;
-      const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^\uFEFF/, ''));
+      const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^﻿/, ''));
       const startIdx = (firstCols[0]?.includes('姓名') || firstCols[0]?.toLowerCase() === 'name') ? 1 : 0;
       let added = 0;
       for (let i = startIdx; i < lines.length; i++) {
@@ -1705,6 +1725,7 @@
         selectedDestIdx: '',
         destinationName: '',
         destinationAddress: '',
+        confirmed: false,
         passengers: []
       };
     }
@@ -1719,7 +1740,7 @@
       ensureDraftStopsInitialized();
       draftStops.push(createEmptyTempStop(draftStops.length));
       renderDraftStops();
-      showToast(`已添加站点 #${draftStops.length}，请为该站点选择目的地`);
+      showToast(`已添加站点 #${draftStops.length}，请为该站点填写或选择目的地`);
     }
 
     function removeTempStop(stopIdx) {
@@ -1755,11 +1776,29 @@
       }));
     }
 
+    function buildDestinationOptionsHtml(kw = '', selectedIdx = '') {
+      const destList = getDestinationList();
+      const normKw = String(kw || '').trim().toLowerCase();
+      const filteredDest = destList.filter(
+        d => !normKw || String(d.name || '').toLowerCase().includes(normKw) || String(d.address || '').toLowerCase().includes(normKw)
+      );
+      return `<option value="">-- 请选择常用目的地（共 ${destList.length} 个）--</option>` +
+        filteredDest.map(d => {
+          const realIdx = destList.indexOf(d);
+          const selected = String(selectedIdx) === String(realIdx) ? 'selected' : '';
+          return `<option value="${realIdx}" ${selected}>${escapeHtml(d.name)}</option>`;
+        }).join('');
+    }
+
+    // 仅局部更新指定站点的下拉框，不重绘整个站点 DOM，防止搜索框输入时丢失焦点和光标
     function onTempStopSearchInput(stopIdx, val) {
       const st = draftStops[stopIdx];
       if (!st) return;
       st.searchKw = val;
-      renderDraftStops();
+      const selectEl = document.getElementById(`destSelect_${stopIdx}`);
+      if (selectEl) {
+        selectEl.innerHTML = buildDestinationOptionsHtml(val, st.selectedDestIdx);
+      }
     }
 
     function onTempStopSelectDestination(stopIdx, rawVal) {
@@ -1767,23 +1806,80 @@
       if (!st) return;
       st.selectedDestIdx = rawVal;
       const idx = Number(rawVal);
-      if (!Number.isNaN(idx) && rawVal !== '' && DESTINATIONS[idx]) {
-        const item = DESTINATIONS[idx];
-        st.destinationName = item.name.replace(/^\d+\.\s*/, '');
-        st.destinationAddress = item.address;
+      const destList = getDestinationList();
+      if (!Number.isNaN(idx) && rawVal !== '' && destList[idx]) {
+        const item = destList[idx];
+        st.destinationName = String(item.name || '').replace(/^\d+\.\s*/, '');
+        st.destinationAddress = String(item.address || '');
+        st.confirmed = true;
         syncStopPassengersAddress(st);
       }
       renderDraftStops();
     }
 
+    // 仅更新状态数据，避免逐字输入名称/地址时整块重绘打断输入
     function onTempStopFieldChange(stopIdx, field, val) {
       const st = draftStops[stopIdx];
       if (!st) return;
       st[field] = val;
+      st.confirmed = false;
       if (field === 'destinationAddress' || field === 'destinationName') {
         syncStopPassengersAddress(st);
       }
+    }
+
+    function confirmTempStopDestination(stopIdx) {
+      const st = draftStops[stopIdx];
+      if (!st) return;
+      const nameInput = document.getElementById(`destNameInput_${stopIdx}`);
+      const addrInput = document.getElementById(`destAddrInput_${stopIdx}`);
+      const dName = (nameInput ? nameInput.value : st.destinationName || '').trim();
+      const dAddr = (addrInput ? addrInput.value : st.destinationAddress || '').trim();
+      if (!dName || !dAddr) {
+        return showToast(`请先填写站点 #${stopIdx + 1} 的目的地点名称和详细地址`);
+      }
+      st.destinationName = dName;
+      st.destinationAddress = dAddr;
+      st.confirmed = true;
+      syncStopPassengersAddress(st);
       renderDraftStops();
+      showToast(`已确认站点 #${stopIdx + 1} 目的地：${dName}`);
+    }
+
+    async function addDestinationToCommonList(stopIdx) {
+      const st = draftStops[stopIdx];
+      if (!st) return;
+      const nameInput = document.getElementById(`destNameInput_${stopIdx}`);
+      const addrInput = document.getElementById(`destAddrInput_${stopIdx}`);
+      const dName = (nameInput ? nameInput.value : st.destinationName || '').trim();
+      const dAddr = (addrInput ? addrInput.value : st.destinationAddress || '').trim();
+      if (!dName || !dAddr) {
+        return showToast('请先填写目的地点名称和详细地址，再加入常用目的地清单');
+      }
+
+      st.destinationName = dName;
+      st.destinationAddress = dAddr;
+      st.confirmed = true;
+      syncStopPassengersAddress(st);
+
+      state.savedDestinations = Array.isArray(state.savedDestinations) ? state.savedDestinations : [];
+      const existingIdx = state.savedDestinations.findIndex(
+        item => String(item.name || '').trim() === dName && String(item.address || '').trim() === dAddr
+      );
+      if (existingIdx === -1) {
+        state.savedDestinations.push({
+          id: 'dest-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          name: dName,
+          address: dAddr
+        });
+      }
+      const allList = getDestinationList();
+      const foundIdx = allList.findIndex(
+        item => String(item.name || '').trim() === dName && String(item.address || '').trim() === dAddr
+      );
+      if (foundIdx >= 0) st.selectedDestIdx = String(foundIdx);
+
+      await persistState(`已将「${dName}」加入常用目的地清单`);
     }
 
     function renderResourceSelectors(editOrderId = '', currentV = '', currentD = '') {
@@ -1833,7 +1929,7 @@
       showToast(
         stopAddr
           ? `已将 ${m.name} 加入站点 #${targetIdx + 1}（仅姓名与电话 · 前往：${stopAddr}）`
-          : `已将 ${m.name} 加入站点 #${targetIdx + 1}（仅姓名与电话，请先选择该站点目的地）`
+          : `已将 ${m.name} 加入站点 #${targetIdx + 1}（仅姓名与电话，请先确认该站点目的地）`
       );
     }
 
@@ -1869,17 +1965,7 @@
       if (!box) return;
 
       box.innerHTML = draftStops.map((st, sIdx) => {
-        const kw = (st.searchKw || '').trim().toLowerCase();
-        const filteredDest = DESTINATIONS.filter(
-          d => !kw || d.name.toLowerCase().includes(kw) || d.address.toLowerCase().includes(kw)
-        );
-        const destOpts = `<option value="">-- 请选择常用目的地（共 ${DESTINATIONS.length} 个）--</option>` +
-          filteredDest.map(d => {
-            const realIdx = DESTINATIONS.indexOf(d);
-            const selected = String(st.selectedDestIdx) === String(realIdx) ? 'selected' : '';
-            return `<option value="${realIdx}" ${selected}>${escapeHtml(d.name)}</option>`;
-          }).join('');
-
+        const destOpts = buildDestinationOptionsHtml(st.searchKw || '', st.selectedDestIdx);
         const passengers = st.passengers || [];
         const activeAddr = (st.destinationAddress || '').trim();
         const passengersHtml = !passengers.length
@@ -1901,6 +1987,10 @@
               </div>
             `).join('');
 
+        const confirmedBanner = (st.confirmed && (st.destinationName || st.destinationAddress))
+          ? `<div class="stop-confirmed-banner">已确认目的地：${escapeHtml(st.destinationName || '')}${st.destinationAddress ? ' · ' + escapeHtml(st.destinationAddress) : ''}</div>`
+          : '';
+
         return `
           <div class="temp-stop-box"
             ondragover="event.preventDefault(); this.classList.add('drag-over');"
@@ -1917,12 +2007,12 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label>搜索常用目的地（50个预设）</label>
-                <input class="input input-sm" value="${escapeAttr(st.searchKw || '')}" placeholder="输入关键词如：丰建伟、晚晴..." oninput="onTempStopSearchInput(${sIdx}, this.value)" />
+                <label>搜索常用目的地（50个预设已清空，可搜已保存点）</label>
+                <input class="input input-sm" id="destSearch_${sIdx}" value="${escapeAttr(st.searchKw || '')}" placeholder="输入关键词搜索常用目的地清单..." oninput="onTempStopSearchInput(${sIdx}, this.value)" />
               </div>
               <div class="form-group">
                 <label>选择常用目的地点（自动带入地址）</label>
-                <select class="select" style="padding:6px 8px;font-size:12.5px;" onchange="onTempStopSelectDestination(${sIdx}, this.value)">
+                <select class="select" id="destSelect_${sIdx}" style="padding:6px 8px;font-size:12.5px;" onchange="onTempStopSelectDestination(${sIdx}, this.value)">
                   ${destOpts}
                 </select>
               </div>
@@ -1931,18 +2021,25 @@
             <div class="grid-3">
               <div class="form-group">
                 <label>站点目的地点名称 *</label>
-                <input class="input input-sm" required value="${escapeAttr(st.destinationName || '')}" placeholder="例如：丰建伟综合诊所" oninput="onTempStopFieldChange(${sIdx}, 'destinationName', this.value)" />
+                <input class="input input-sm" id="destNameInput_${sIdx}" required value="${escapeAttr(st.destinationName || '')}" placeholder="例如：丰建伟综合诊所" oninput="onTempStopFieldChange(${sIdx}, 'destinationName', this.value)" />
               </div>
               <div class="form-group" style="grid-column: span 2;">
                 <label>站点目的地地址（本站点所有人员均去此地址）*</label>
-                <input class="input input-sm" required value="${escapeAttr(st.destinationAddress || '')}" placeholder="选择目的地后自动带入，例如：9180 Bellaire Blvd, Houston, TX 77036" oninput="onTempStopFieldChange(${sIdx}, 'destinationAddress', this.value)" />
+                <input class="input input-sm" id="destAddrInput_${sIdx}" required value="${escapeAttr(st.destinationAddress || '')}" placeholder="请输入或选择目的地地址，例如：9180 Bellaire Blvd, Houston, TX 77036" oninput="onTempStopFieldChange(${sIdx}, 'destinationAddress', this.value)" />
               </div>
             </div>
+
+            <div class="stop-dest-action-row">
+              <button class="btn btn-primary" type="button" style="padding:5px 12px;font-size:12px;" onclick="confirmTempStopDestination(${sIdx})">确定</button>
+              <button class="btn" type="button" style="padding:5px 12px;font-size:12px;" onclick="addDestinationToCommonList(${sIdx})">加入常用目的地清单</button>
+            </div>
+
+            ${confirmedBanner}
 
             <div class="drop-zone" style="margin:6px 0 0;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
                 <strong style="font-size:12.5px;">站点 #${sIdx + 1} 乘客列表（仅姓名与电话 · 地址统一为本站点目的地）</strong>
-                <span style="font-size:11.5px;color:var(--muted);">拖入会员卡片至此站点</span>
+                <span style="font-size:11.5px;color:var(--muted);">拖入会员卡片至此站点，或点击会员卡片中的“加入临时单”按钮</span>
               </div>
               ${passengersHtml}
             </div>
@@ -1976,6 +2073,7 @@
 
     function rebuildDraftStopsFromOrder(ord) {
       const existingStops = Array.isArray(ord.stops) ? ord.stops : [];
+      const destList = getDestinationList();
       if (!existingStops.length) {
         draftStops = [{
           id: 'tstop-edit-0',
@@ -1983,6 +2081,7 @@
           selectedDestIdx: '',
           destinationName: ord.destinationName || '',
           destinationAddress: ord.destinationAddress || '',
+          confirmed: Boolean(ord.destinationName || ord.destinationAddress),
           passengers: []
         }];
         return;
@@ -2002,10 +2101,11 @@
             selectedDestIdx: '',
             destinationName: dName,
             destinationAddress: dAddr,
+            confirmed: Boolean(dName || dAddr),
             passengers: []
           };
-          const presetIdx = DESTINATIONS.findIndex(
-            d => d.address === dAddr || d.name.replace(/^\d+\.\s*/, '') === dName
+          const presetIdx = destList.findIndex(
+            d => d.address === dAddr || String(d.name || '').replace(/^\d+\.\s*/, '') === dName
           );
           if (presetIdx >= 0) grp.selectedDestIdx = String(presetIdx);
           keyMap.set(groupKey, grp);
@@ -2060,6 +2160,7 @@
         if (!(st.destinationName || '').trim() || !(st.destinationAddress || '').trim()) {
           return showToast(`请完善站点 #${i + 1} 的目的地点名称与详细地址`);
         }
+        st.confirmed = true;
         syncStopPassengersAddress(st);
       }
 
@@ -2335,7 +2436,7 @@
       const startD = document.getElementById('exportStartDate')?.value || '全部起始';
       const endD = document.getElementById('exportEndDate')?.value || '全部截止';
       const driverMap = new Map((state?.drivers || []).map(d => [d.id, d.name]));
-      const stamp = `${startD}_至_${endD}`.replace(/[^\w\u4e00-\u9fa5-]/g, '_');
+      const stamp = `${startD}_至_${endD}`.replace(/[^\w一-龥-]/g, '_');
 
       const headers = [
         '订单ID', '类型', '线路名称', '排班日期', '发车时间', '状态',
@@ -2362,8 +2463,9 @@
           stopsSummary
         ].map(csvCell).join(',');
       });
-      const bom = '\uFEFF';
-      const csvContent = bom + [headers.map(csvCell).join(','), ...rows].join('\n');
+      const bom = '﻿';
+      const csvContent = bom + [headers.map(csvCell).join(','), ...rows].join('
+');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2445,6 +2547,7 @@
       populateNewRegSelectors();
       renderMemberPool();
       renderRegularRoutes();
+      renderDraftStops();
       renderResourceSelectors(document.getElementById('editingOrderId').value, document.getElementById('tVehicleSelect').value, document.getElementById('tDriverSelect').value);
       renderActiveOrders();
       renderOrderArchive();
