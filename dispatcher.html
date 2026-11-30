@@ -824,7 +824,6 @@
   <script>
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
-    // 50个预设已清空，仅使用调度员手动加入常用目的地清单的数据
     const INITIAL_PRESET_DESTINATIONS = [];
 
     let auth = null;
@@ -1152,10 +1151,8 @@
     }
 
     function downloadCsvTemplate() {
-      const bom = '﻿';
-      const csv = '姓名,电话,地址,特殊需要,备注
-张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系
-';
+      const bom = '\uFEFF';
+      const csv = '姓名,电话,地址,特殊需要,备注\n张建华,713-555-0199,"6501 Westline Dr, Houston, TX 77036",轮椅,需先电话联系\n';
       const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1186,10 +1183,9 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const text = await file.text();
-      const lines = text.split(/?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (!lines.length) return;
-      const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^﻿/, ''));
+      const firstCols = parseCsvLine(lines[0]).map(c => c.replace(/^\uFEFF/, ''));
       const startIdx = (firstCols[0]?.includes('姓名') || firstCols[0]?.toLowerCase() === 'name') ? 1 : 0;
       let added = 0;
       for (let i = startIdx; i < lines.length; i++) {
@@ -1790,7 +1786,6 @@
         }).join('');
     }
 
-    // 仅局部更新指定站点的下拉框，不重绘整个站点 DOM，防止搜索框输入时丢失焦点和光标
     function onTempStopSearchInput(stopIdx, val) {
       const st = draftStops[stopIdx];
       if (!st) return;
@@ -1817,7 +1812,6 @@
       renderDraftStops();
     }
 
-    // 仅更新状态数据，避免逐字输入名称/地址时整块重绘打断输入
     function onTempStopFieldChange(stopIdx, field, val) {
       const st = draftStops[stopIdx];
       if (!st) return;
@@ -2436,7 +2430,7 @@
       const startD = document.getElementById('exportStartDate')?.value || '全部起始';
       const endD = document.getElementById('exportEndDate')?.value || '全部截止';
       const driverMap = new Map((state?.drivers || []).map(d => [d.id, d.name]));
-      const stamp = `${startD}_至_${endD}`.replace(/[^\w一-龥-]/g, '_');
+      const stamp = `${startD}_至_${endD}`.replace(/[^A-Za-z0-9\u4e00-\u9fa5-]/g, '_');
 
       const headers = [
         '订单ID', '类型', '线路名称', '排班日期', '发车时间', '状态',
@@ -2463,9 +2457,8 @@
           stopsSummary
         ].map(csvCell).join(',');
       });
-      const bom = '﻿';
-      const csvContent = bom + [headers.map(csvCell).join(','), ...rows].join('
-');
+      const bom = '\uFEFF';
+      const csvContent = bom + [headers.map(csvCell).join(','), ...rows].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
