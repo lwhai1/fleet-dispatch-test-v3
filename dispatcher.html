@@ -1366,10 +1366,8 @@
         return showToast(`车辆名称「${newName}」已存在，请换一个名称`);
       }
 
-      // 1. 更新车辆主列表
       state.vehicles[idx] = newName;
 
-      // 2. 联动更新常规线路中的指定车辆
       let updatedRoutes = 0;
       (state.regularRoutes || []).forEach(r => {
         if (r.vehicleNo === oldName) {
@@ -1378,7 +1376,6 @@
         }
       });
 
-      // 3. 联动更新未完成订单（已指派/进行中）中的车辆，并递增版本号通知司机端
       let updatedOrders = 0;
       const nowIso = new Date().toISOString();
       (state.orders || []).forEach(o => {
@@ -1393,7 +1390,6 @@
         state.notificationSeq = (state.notificationSeq || 0) + 1;
       }
 
-      // 4. 若当前临时单草稿下拉框正好选中旧车名，同步切换为新车名
       const draftSel = document.getElementById('tVehicleSelect');
       if (draftSel && draftSel.value === oldName) {
         draftSel.value = newName;
@@ -1409,13 +1405,11 @@
         return showToast('至少需保留 1 辆车辆');
       }
 
-      // 1. 检查是否正被未完成订单占用（禁止删除出车中的车辆）
       const activeOrder = (state.orders || []).find(o => o.status !== 'COMPLETED' && o.vehicleNo === vName);
       if (activeOrder) {
         return showToast(`无法删除：车辆「${vName}」正被未完成订单「${activeOrder.lineName}」占用`);
       }
 
-      // 2. 检查常规线路引用，提示确认并自动清空对应常规线路的指定车辆
       const boundRoutes = (state.regularRoutes || []).filter(r => r.vehicleNo === vName);
       const confirmMsg = boundRoutes.length
         ? `确定要删除车辆「${vName}」吗？\n（注意：有 ${boundRoutes.length} 条常规线路指定了该车辆，删除后将自动清空其指定车辆）`
