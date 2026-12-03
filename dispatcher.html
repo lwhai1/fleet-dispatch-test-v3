@@ -1347,15 +1347,111 @@
     async function addVehicle() {
       const v = document.getElementById('newVehicleInput').value.trim();
       if (!v) return;
-      if (!state.vehicles.includes(v)) state.vehicles.push(v);
+      if (state.vehicles.includes(v)) {
+        return showToast(`车辆「${v}」已存在`);
+      }
+      state.vehicles.push(v);
       document.getElementById('newVehicleInput').value = '';
       await persistState(`已添加车辆：${v}`);
     }
 
+    async function renameVehicle(idx) {
+      const oldName = (state.vehicles || [])[idx];
+      if (!oldName) return;
+      const input = prompt('请输入新的车辆名称（将同步更新常规线路及未完成订单）：', oldName);
+      if (input === null) return;
+      const newName = input.trim();
+      if (!newName || newName === oldName) return;
+      if ((state.vehicles || []).some((v, i) => i !== idx && v === newName)) {
+        return showToast(`车辆名称「${newName}」已存在，请换一个名称`);
+      }
+
+      // 1. 更新车辆主列表
+      state.vehicles[idx] = newName;
+
+      // 2. 联动更新常规线路中的指定车辆
+      let updatedRoutes = 0;
+      (state.regularRoutes || []).forEach(r => {
+        if (r.vehicleNo === oldName) {
+          r.vehicleNo = newName;
+          updatedRoutes++;
+        }
+      });
+
+      // 3. 联动更新未完成订单（已指派/进行中）中的车辆，并递增版本号通知司机端
+      let updatedOrders = 0;
+      const nowIso = new Date().toISOString();
+      (state.orders || []).forEach(o => {
+        if (o.status !== 'COMPLETED' && o.vehicleNo === oldName) {
+          o.vehicleNo = newName;
+          o.version = (o.version || 1) + 1;
+          o.updatedAt = nowIso;
+          updatedOrders++;
+        }
+      });
+      if (updatedOrders > 0) {
+        state.notificationSeq = (state.notificationSeq || 0) + 1;
+      }
+
+      // 4. 若当前临时单草稿下拉框正好选中旧车名，同步切换为新车名
+      const draftSel = document.getElementById('tVehicleSelect');
+      if (draftSel && draftSel.value === oldName) {
+        draftSel.value = newName;
+      }
+
+      await persistState(`已将「${oldName}」改名为「${newName}」（同步 ${updatedRoutes} 条常规线路、${updatedOrders} 个未完成订单）`);
+    }
+
+    async function deleteVehicle(idx) {
+      const vName = (state.vehicles || [])[idx];
+      if (!vName) return;
+      if ((state.vehicles || []).length <= 1) {
+        return showToast('至少需保留 1 辆车辆');
+      }
+
+      // 1. 检查是否正被未完成订单占用（禁止删除出车中的车辆）
+      const activeOrder = (state.orders || []).find(o => o.status !== 'COMPLETED' && o.vehicleNo === vName);
+      if (activeOrder) {
+        return showToast(`无法删除：车辆「${vName}」正被未完成订单「${activeOrder.lineName}」占用`);
+      }
+
+      // 2. 检查常规线路引用，提示确认并自动清空对应常规线路的指定车辆
+      const boundRoutes = (state.regularRoutes || []).filter(r => r.vehicleNo === vName);
+      const confirmMsg = boundRoutes.length
+        ? `确定要删除车辆「${vName}」吗？\n（注意：有 ${boundRoutes.length} 条常规线路指定了该车辆，删除后将自动清空其指定车辆）`
+        : `确定要删除车辆「${vName}」吗？`;
+      if (!confirm(confirmMsg)) return;
+
+      boundRoutes.forEach(r => { r.vehicleNo = ''; });
+      state.vehicles.splice(idx, 1);
+
+      const draftSel = document.getElementById('tVehicleSelect');
+      if (draftSel && draftSel.value === vName) {
+        draftSel.value = '';
+      }
+
+      await persistState(`已删除车辆「${vName}」${boundRoutes.length ? `（已清空 ${boundRoutes.length} 条常规线路的指定车辆）` : ''}`);
+    }
+
     function renderVehicleBox() {
-      document.getElementById('vehicleManageList').innerHTML = (state.vehicles || []).map(v =>
-        `<span class="chip chip-free">${escapeHtml(v)}</span>`
-      ).join('');
+      const { busyVehicles } = getOccupiedResources();
+      document.getElementById('vehicleManageList').innerHTML = (state.vehicles || []).map((v, idx) => {
+        const busyOrd = busyVehicles.get(v);
+        return `
+          <div class="stop-row" style="margin-top:0;padding:6px 10px;">
+            <div>
+              <strong>🚗 ${escapeHtml(v)}</strong>
+              <span class="status-badge ${busyOrd ? 'st-progress' : 'st-done'}" style="margin-left:6px;">
+                ${busyOrd ? `占用中（${escapeHtml(busyOrd.lineName)}）` : '空闲'}
+              </span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="renameVehicle(${idx})">改名</button>
+              <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="deleteVehicle(${idx})" ${busyOrd ? 'disabled title="订单进行中不可删除"' : ''}>删除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function onNewRegTripTypeChange() {
