@@ -1092,6 +1092,15 @@
       } else {
         el.style.display = isHidden ? 'block' : 'none';
       }
+      if (id === 'vehicleBox' && isHidden && state) {
+        renderVehicleBox();
+      }
+      if (id === 'whitelistBox' && isHidden && state) {
+        renderWhitelistBox();
+      }
+      if (id === 'regEditorBox' && isHidden && state) {
+        renderRegularEditorBox();
+      }
     }
 
     function toggleMemberForm(forceOpen = null) {
@@ -1428,8 +1437,10 @@
     }
 
     function renderVehicleBox() {
+      const listEl = document.getElementById('vehicleManageList');
+      if (!listEl || !state) return;
       const { busyVehicles } = getOccupiedResources();
-      document.getElementById('vehicleManageList').innerHTML = (state.vehicles || []).map((v, idx) => {
+      listEl.innerHTML = (state.vehicles || []).map((v, idx) => {
         const busyOrd = busyVehicles.get(v);
         return `
           <div class="stop-row" style="margin-top:0;padding:6px 10px;">
@@ -2635,8 +2646,8 @@
       renderResourceSelectors(document.getElementById('editingOrderId').value, document.getElementById('tVehicleSelect').value, document.getElementById('tDriverSelect').value);
       renderActiveOrders();
       renderOrderArchive();
+      renderVehicleBox();
       if (document.getElementById('whitelistBox').style.display !== 'none') renderWhitelistBox();
-      if (document.getElementById('vehicleBox').style.display !== 'none') renderVehicleBox();
       if (document.getElementById('regEditorBox').style.display !== 'none') renderRegularEditorBox();
     }
 
