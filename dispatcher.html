@@ -45,9 +45,12 @@
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
     }
     .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       background: #fff;
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
+      padding: 12px 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -57,12 +60,17 @@
     .topbar h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
     .topbar-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
     .fleet-status-strip {
+      position: sticky;
+      top: var(--sticky-strip-top, 58px);
+      z-index: 35;
       max-width: 1440px;
-      margin: 12px auto 0;
-      padding: 0 18px;
+      margin: 0 auto;
+      padding: 8px 18px 0;
+      background: transparent;
     }
     .fleet-status-box {
-      background: #fff;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 14px;
@@ -71,6 +79,7 @@
       align-items: center;
       gap: 8px;
       font-size: 12.5px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
     }
     .chip {
       padding: 3px 9px;
@@ -91,8 +100,8 @@
     }
     .left-sticky {
       position: sticky;
-      top: 14px;
-      max-height: calc(100vh - 28px);
+      top: var(--left-sticky-top, 116px);
+      max-height: calc(100vh - var(--left-sticky-top, 116px) - 18px);
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -942,7 +951,6 @@
       });
     }
 
-
     function getDefaultState() {
       const base = JSON.parse(JSON.stringify(SYNC.DEFAULT_STATE || {}));
       const today = getDateStrOffset(0);
@@ -1134,6 +1142,7 @@
       if (id === 'regEditorBox' && isHidden && state) {
         renderRegularEditorBox();
       }
+      requestAnimationFrame(syncStickyOffsets);
     }
 
     function toggleMemberForm(forceOpen = null) {
@@ -1146,6 +1155,7 @@
       const isEditing = Boolean(document.getElementById('editingMemberId').value);
       title.textContent = (open ? '▾ ' : '▶ ') + (isEditing ? '编辑长者（会员）卡片' : '新建 / 编辑长者（会员）卡片');
       hint.textContent = open ? '点击收起' : '默认折叠（点击展开）';
+      requestAnimationFrame(syncStickyOffsets);
     }
 
     function resetMemberForm() {
@@ -2679,6 +2689,17 @@
       }).join('');
     }
 
+    function syncStickyOffsets() {
+      const topbar = document.querySelector('#appShell .topbar');
+      const strip = document.querySelector('#appShell .fleet-status-strip');
+      const topbarH = topbar ? Math.round(topbar.getBoundingClientRect().height) : 58;
+      const stripH = strip ? Math.round(strip.getBoundingClientRect().height) : 48;
+      document.documentElement.style.setProperty('--sticky-strip-top', `${topbarH}px`);
+      document.documentElement.style.setProperty('--left-sticky-top', `${topbarH + stripH + 10}px`);
+    }
+
+    window.addEventListener('resize', syncStickyOffsets);
+
     function renderAll() {
       if (!state) return;
       document.getElementById('syncStatusText').textContent =
@@ -2694,6 +2715,7 @@
       renderVehicleBox();
       if (document.getElementById('whitelistBox').style.display !== 'none') renderWhitelistBox();
       if (document.getElementById('regEditorBox').style.display !== 'none') renderRegularEditorBox();
+      requestAnimationFrame(syncStickyOffsets);
     }
 
     document.getElementById('dispatcherLoginForm').addEventListener('submit', async (e) => {
