@@ -922,6 +922,27 @@
       };
     }
 
+    function sortRegularRoutesByDriverInitials() {
+      if (!state || !Array.isArray(state.regularRoutes)) return;
+      const driverMap = new Map((state.drivers || []).map(d => [d.id, (d.name || '').trim()]));
+      const collator = new Intl.Collator(['zh-CN-u-co-pinyin', 'zh-CN', 'en'], {
+        sensitivity: 'base',
+        numeric: true
+      });
+      state.regularRoutes.sort((a, b) => {
+        const nameA = driverMap.get(a.assignedDriverId) || '';
+        const nameB = driverMap.get(b.assignedDriverId) || '';
+        if (!nameA && !nameB) {
+          return collator.compare(a.lineName || '', b.lineName || '');
+        }
+        if (!nameA) return 1;
+        if (!nameB) return -1;
+        const cmp = collator.compare(nameA, nameB);
+        return cmp !== 0 ? cmp : collator.compare(a.lineName || '', b.lineName || '');
+      });
+    }
+
+
     function getDefaultState() {
       const base = JSON.parse(JSON.stringify(SYNC.DEFAULT_STATE || {}));
       const today = getDateStrOffset(0);
@@ -1320,7 +1341,8 @@
       if (nextEmail === null) return;
       if (nextName.trim()) d.name = nextName.trim();
       if (nextEmail.trim()) d.email = nextEmail.trim().toLowerCase();
-      await persistState('已更新司机信息', ['drivers']);
+      sortRegularRoutesByDriverInitials();
+      await persistState('已更新司机信息', ['drivers', 'regularRoutes']);
     }
 
     async function toggleDriverActive(id) {
@@ -1662,12 +1684,13 @@
         stops: []
       });
       state.regularRoutes.push(created);
+      sortRegularRoutesByDriverInitials();
       expandedRegularIds.add(created.id);
 
       nameInput.value = '';
       const autoTimeEl = document.getElementById('newRegAutoSendTime');
       if (autoTimeEl) delete autoTimeEl.dataset.userEdited;
-      await persistState(`已新增常规线路「${lineName}」`, ['regularRoutes']);
+      await persistState(`已新增常规线路「${lineName}」并按司机首字母排序`, ['regularRoutes']);
     }
 
     async function deleteRegularRoute(regId) {
@@ -1680,6 +1703,7 @@
       const reg = (state.regularRoutes || []).find(r => r.id === regId);
       if (!reg || !reg.stops || !reg.stops[stopIdx]) return;
       reg.stops.splice(stopIdx, 1);
+      sortRegularRoutesByDriverInitials();
       await persistState('已从常规线路移出该会员', ['regularRoutes']);
     }
 
@@ -1691,6 +1715,7 @@
       const tmp = reg.stops[idx];
       reg.stops[idx] = reg.stops[target];
       reg.stops[target] = tmp;
+      sortRegularRoutesByDriverInitials();
       await persistState('已调整常规线路会员顺序', ['regularRoutes']);
     }
 
@@ -1704,11 +1729,12 @@
       if (field === 'autoSendEnabled' && value === true && !reg.autoSendTime) {
         reg.autoSendTime = getDefaultAutoSendTime(reg.tripType);
       }
+      sortRegularRoutesByDriverInitials();
       const msgMap = {
         autoSendEnabled: value ? '已启用自动发送订单' : '已取消自动发送（改为手动发送）',
         autoSendTime: `已设定自动发送订单时间为 ${value}`,
         vehicleNo: '已更新指定车辆',
-        assignedDriverId: '已更新指定司机',
+        assignedDriverId: '已更新指定司机并按司机首字母重新排序',
         departureTime: '已更新发车时间',
         dispatchDate: '已更新排班日期',
         tripType: '已更新线路类型',
@@ -1735,6 +1761,7 @@
         notes: m.notes || '',
         addedAt: new Date().toISOString()
       });
+      sortRegularRoutesByDriverInitials();
       expandedRegularIds.add(reg.id);
       await persistState(`已将 ${m.name} 加入常规线路「${reg.lineName}」`, ['regularRoutes']);
     }
