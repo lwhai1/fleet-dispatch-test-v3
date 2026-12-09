@@ -811,52 +811,62 @@
         </section>
 
         <section class="panel">
-          <h2 class="panel-title">
-            <span>未完成订单（已指派 / 进行中 · 实时同步接送与起止时间）</span>
-            <span id="activeOrdersCount" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
-          </h2>
-          <div id="activeOrdersList"></div>
+          <div class="collapse-header" onclick="toggleOrderSection('activeOrdersBody', 'activeOrdersToggleText')">
+            <span>▾ 未完成订单（已指派 / 进行中 · 实时同步接送与起止时间）</span>
+            <span style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-weight:500;">
+              <span id="activeOrdersCount"></span>
+              <span id="activeOrdersToggleText">点击折叠</span>
+            </span>
+          </div>
+          <div class="collapse-body" id="activeOrdersBody">
+            <div id="activeOrdersList"></div>
+          </div>
         </section>
 
         <section class="panel">
-          <h2 class="panel-title">
-            <span>全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
-            <span id="archiveMatchCount" style="font-size:12px;color:var(--muted);font-weight:400;"></span>
-          </h2>
-          <div class="archive-filter-bar">
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">关键词搜索</label>
-              <input class="input input-sm" id="orderFilterKeyword" placeholder="搜线路名/目的地/司机/车辆..." oninput="renderOrderArchive()" onkeydown="if(event.key==='Enter'){event.preventDefault();queryOrdersArchive();}" />
-            </div>
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单状态</label>
-              <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterStatus" onchange="renderOrderArchive()">
-                <option value="ALL">全部状态</option>
-                <option value="ASSIGNED">已指派</option>
-                <option value="IN_PROGRESS">进行中</option>
-                <option value="COMPLETED">已完成</option>
-              </select>
-            </div>
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单类型</label>
-              <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterType" onchange="renderOrderArchive()">
-                <option value="ALL">全部类型</option>
-                <option value="TEMP">临时订单</option>
-                <option value="REGULAR">常规订单</option>
-              </select>
-            </div>
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">开始日期</label>
-              <input type="date" class="input input-sm" id="exportStartDate" onchange="renderOrderArchive()" />
-            </div>
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">结束日期</label>
-              <input type="date" class="input input-sm" id="exportEndDate" onchange="renderOrderArchive()" />
-            </div>
-            <button class="btn btn-primary" type="button" onclick="queryOrdersArchive()">🔍 查询</button>
-            <button class="btn btn-success" type="button" onclick="exportOrdersOffline('csv')">⬇ 导出</button>
+          <div class="collapse-header" onclick="toggleOrderSection('archiveOrdersBody', 'archiveOrdersToggleText')">
+            <span>▾ 全部订单记录（常规单 / 临时单 / 已完成 · 查询、改时间与离线导出）</span>
+            <span style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-weight:500;">
+              <span id="archiveMatchCount"></span>
+              <span id="archiveOrdersToggleText">点击折叠</span>
+            </span>
           </div>
-          <div id="archiveOrdersList"></div>
+          <div class="collapse-body" id="archiveOrdersBody">
+            <div class="archive-filter-bar">
+              <div>
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">关键词搜索</label>
+                <input class="input input-sm" id="orderFilterKeyword" placeholder="搜线路名/目的地/司机/车辆..." oninput="renderOrderArchive()" onkeydown="if(event.key==='Enter'){event.preventDefault();queryOrdersArchive();}" />
+              </div>
+              <div>
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单状态</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterStatus" onchange="renderOrderArchive()">
+                  <option value="ALL">全部状态</option>
+                  <option value="ASSIGNED">已指派</option>
+                  <option value="IN_PROGRESS">进行中</option>
+                  <option value="COMPLETED">已完成</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">订单类型</label>
+                <select class="select" style="padding:6px 8px;font-size:12.5px;" id="orderFilterType" onchange="renderOrderArchive()">
+                  <option value="ALL">全部类型</option>
+                  <option value="TEMP">临时订单</option>
+                  <option value="REGULAR">常规订单</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">开始日期</label>
+                <input type="date" class="input input-sm" id="exportStartDate" onchange="renderOrderArchive()" />
+              </div>
+              <div>
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:3px;color:#374151;">结束日期</label>
+                <input type="date" class="input input-sm" id="exportEndDate" onchange="renderOrderArchive()" />
+              </div>
+              <button class="btn btn-primary" type="button" onclick="queryOrdersArchive()">🔍 查询</button>
+              <button class="btn btn-success" type="button" onclick="exportOrdersOffline('csv')">⬇ 导出</button>
+            </div>
+            <div id="archiveOrdersList"></div>
+          </div>
         </section>
       </div>
     </div>
@@ -1180,6 +1190,25 @@
       }
       if (id === 'regEditorBox' && isHidden && state) {
         renderRegularEditorBox();
+      }
+      requestAnimationFrame(syncStickyOffsets);
+    }
+
+    function toggleOrderSection(bodyId, labelId) {
+      const body = document.getElementById(bodyId);
+      const label = document.getElementById(labelId);
+      if (!body) return;
+      const willCollapse = !body.classList.contains('hidden');
+      body.classList.toggle('hidden', willCollapse);
+      const headerSpan = body.previousElementSibling?.querySelector('span:first-child');
+      if (headerSpan && headerSpan.textContent) {
+        headerSpan.textContent = headerSpan.textContent.replace(
+          willCollapse ? /^▾/ : /^▶/,
+          willCollapse ? '▶' : '▾'
+        );
+      }
+      if (label) {
+        label.textContent = willCollapse ? '点击展开' : '点击折叠';
       }
       requestAnimationFrame(syncStickyOffsets);
     }
