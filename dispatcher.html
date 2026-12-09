@@ -515,7 +515,7 @@
     <div class="auth-card">
       <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">调度员端登录</h2>
       <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
-        仅限已启用的管理员白名单邮箱登录；司机账号禁止登录调度员端。
+        仅限已启用的管理员账号登录；司机账号禁止登录调度员端。支持与司机端多窗口/多标签页同时在线。
       </p>
       <form id="dispatcherLoginForm">
         <div class="form-group">
@@ -540,7 +540,7 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span id="currentUserBadge" style="font-size:12.5px;font-weight:600;"></span>
-        <button class="btn" type="button" onclick="toggleBox('whitelistBox')">白名单管理</button>
+        <button class="btn" type="button" onclick="toggleBox('whitelistBox')">人员管理</button>
         <button class="btn" type="button" onclick="toggleBox('vehicleBox')">车辆管理</button>
         <button class="btn" type="button" onclick="toggleBox('regEditorBox')">常规线路管理</button>
         <a class="btn" href="./driver.html" target="_blank" rel="noopener noreferrer">打开司机端</a>
@@ -615,12 +615,12 @@
       <div>
         <section class="manager-box" id="whitelistBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>白名单管理（管理员邮箱 & 司机邮箱 · 启停控制）</strong>
+            <strong>人员管理（管理员名单 & 司机名单 · 启停控制）</strong>
             <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('whitelistBox')">收起</button>
           </div>
           <div class="grid-2" style="margin-bottom:10px;">
             <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
-              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">管理员白名单</div>
+              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">管理员名单</div>
               <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
                 <input class="input input-sm" id="newAdminName" placeholder="姓名" style="width:90px;" />
                 <input class="input input-sm" type="email" id="newAdminEmail" placeholder="管理员邮箱" style="flex:1;min-width:140px;" />
@@ -629,7 +629,7 @@
               <div id="adminWhitelistList"></div>
             </div>
             <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
-              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机白名单（司机首次登录设密码）</div>
+              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机名单（司机首次登录设密码）</div>
               <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
                 <input class="input input-sm" id="newDriverName" placeholder="司机姓名" style="width:90px;" />
                 <input class="input input-sm" type="email" id="newDriverEmail" placeholder="司机邮箱" style="flex:1;min-width:140px;" />
@@ -825,8 +825,10 @@
   <script>
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
+    const ROLE_APP_NAME = 'fleet_dispatcher_app';
     const INITIAL_PRESET_DESTINATIONS = [];
 
+    let firebaseApp = null;
     let auth = null;
     let db = null;
     let dbRef = null;
@@ -837,6 +839,7 @@
     let expandedRegularIds = new Set();
     let isSubscribed = false;
     let autoPushRunning = false;
+    let toastTimer = null;
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -849,8 +852,8 @@
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
-      clearTimeout(window.__tToast);
-      window.__tToast = setTimeout(() => el.classList.remove('show'), 2400);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
     function getDateStrOffset(offsetDays = 0) {
@@ -897,9 +900,10 @@
         document.getElementById('authErrorText').textContent = '请先在 firebase-config.js 中填入新建测试项目的真实 Firebase 配置。';
         return false;
       }
-      if (!firebase.apps.length) firebase.initializeApp(cfg);
-      auth = firebase.auth();
-      db = firebase.database();
+      firebaseApp = firebase.apps.find(a => a.name === ROLE_APP_NAME)
+        || firebase.initializeApp(cfg, ROLE_APP_NAME);
+      auth = firebaseApp.auth();
+      db = firebaseApp.database();
       dbRef = db.ref(DB_ROOT_PATH);
       return true;
     }
@@ -976,10 +980,19 @@
       return normalizeState(snap.val());
     }
 
-    async function persistState(toastMsg) {
+    async function persistState(toastMsg, paths = null) {
       state = normalizeState(state);
-      state.updatedAt = new Date().toISOString();
-      await dbRef.set(state);
+      const nowIso = new Date().toISOString();
+      state.updatedAt = nowIso;
+      if (Array.isArray(paths) && paths.length > 0) {
+        const updates = { updatedAt: nowIso };
+        for (const p of paths) {
+          updates[p] = state[p];
+        }
+        await dbRef.update(updates);
+      } else {
+        await dbRef.set(state);
+      }
       renderAll();
       if (toastMsg) showToast(toastMsg);
     }
@@ -1032,7 +1045,7 @@
       const newOrder = createOrderFromRegularRoute(reg, targetDate, true);
       state.orders.unshift(newOrder);
       state.notificationSeq = (state.notificationSeq || 0) + 1;
-      await persistState(`已手动发送常规线路「${reg.lineName}」（${targetDate}）`);
+      await persistState(`已手动发送常规线路「${reg.lineName}」（${targetDate}）`, ['orders', 'notificationSeq']);
     }
 
     async function runAutoRegularPushIfDue(silent = true) {
@@ -1061,14 +1074,13 @@
           if (!alreadyExists) {
             state.orders.unshift(createOrderFromRegularRoute(reg, targetDate, false));
             state.notificationSeq = (state.notificationSeq || 0) + 1;
-            changed = true;
           }
           state.autoPushLog[pushKey] = now.toISOString();
           changed = true;
         }
 
         if (changed) {
-          await persistState(silent ? '' : '已执行常规接送自动发单');
+          await persistState(silent ? '' : '已执行常规接送自动发单', ['orders', 'notificationSeq', 'autoPushLog']);
         }
         return changed;
       } finally {
@@ -1152,12 +1164,12 @@
         state.members.unshift(payload);
       }
       resetMemberForm();
-      await persistState(editId ? '已更新会员卡片' : '已新增会员卡片');
+      await persistState(editId ? '已更新会员卡片' : '已新增会员卡片', ['members']);
     }
 
     async function deleteMember(memberId) {
       state.members = (state.members || []).filter(m => m.id !== memberId);
-      await persistState('已删除会员卡片');
+      await persistState('已删除会员卡片', ['members']);
     }
 
     function downloadCsvTemplate() {
@@ -1214,7 +1226,7 @@
         added++;
       }
       e.target.value = '';
-      if (added > 0) await persistState(`已批量导入 ${added} 位会员`);
+      if (added > 0) await persistState(`已批量导入 ${added} 位会员`, ['members']);
       else showToast('未识别到有效 CSV 数据（至少需姓名与电话）');
     }
 
@@ -1266,20 +1278,20 @@
       state.admins.push({ id: 'adm-' + Date.now(), name: name || '管理员', email, active: true });
       document.getElementById('newAdminName').value = '';
       document.getElementById('newAdminEmail').value = '';
-      await persistState('已添加管理员白名单');
+      await persistState('已添加管理员', ['admins']);
     }
 
     async function toggleAdminActive(id) {
       const item = state.admins.find(a => a.id === id);
       if (!item) return;
       item.active = item.active === false ? true : false;
-      await persistState('已更新管理员启停状态');
+      await persistState('已更新管理员启停状态', ['admins']);
     }
 
     async function removeAdminWhitelist(id) {
-      if (state.admins.length <= 1) return showToast('至少保留一位管理员白名单');
+      if (state.admins.length <= 1) return showToast('至少保留一位管理员');
       state.admins = state.admins.filter(a => a.id !== id);
-      await persistState('已移除管理员邮箱');
+      await persistState('已移除管理员邮箱', ['admins']);
     }
 
     async function addWhitelistDriver() {
@@ -1296,7 +1308,7 @@
       });
       document.getElementById('newDriverName').value = '';
       document.getElementById('newDriverEmail').value = '';
-      await persistState('已新增司机白名单（司机首次登录时设置密码）');
+      await persistState('已新增司机（司机首次登录时设置密码）', ['drivers']);
     }
 
     async function editDriverWhitelist(id) {
@@ -1308,19 +1320,19 @@
       if (nextEmail === null) return;
       if (nextName.trim()) d.name = nextName.trim();
       if (nextEmail.trim()) d.email = nextEmail.trim().toLowerCase();
-      await persistState('已更新司机白名单信息');
+      await persistState('已更新司机信息', ['drivers']);
     }
 
     async function toggleDriverActive(id) {
       const d = state.drivers.find(x => x.id === id);
       if (!d) return;
       d.active = d.active === false ? true : false;
-      await persistState('已更新司机启停状态');
+      await persistState('已更新司机启停状态', ['drivers']);
     }
 
     async function removeDriverWhitelist(id) {
       state.drivers = state.drivers.filter(d => d.id !== id);
-      await persistState('已删除司机档案');
+      await persistState('已删除司机档案', ['drivers']);
     }
 
     function renderWhitelistBox() {
@@ -1361,7 +1373,7 @@
       }
       state.vehicles.push(v);
       document.getElementById('newVehicleInput').value = '';
-      await persistState(`已添加车辆：${v}`);
+      await persistState(`已添加车辆：${v}`, ['vehicles']);
     }
 
     async function renameVehicle(idx) {
@@ -1404,7 +1416,10 @@
         draftSel.value = newName;
       }
 
-      await persistState(`已将「${oldName}」改名为「${newName}」（同步 ${updatedRoutes} 条常规线路、${updatedOrders} 个未完成订单）`);
+      await persistState(
+        `已将「${oldName}」改名为「${newName}」（同步 ${updatedRoutes} 条常规线路、${updatedOrders} 个未完成订单）`,
+        ['vehicles', 'regularRoutes', 'orders', 'notificationSeq']
+      );
     }
 
     async function deleteVehicle(idx) {
@@ -1433,7 +1448,10 @@
         draftSel.value = '';
       }
 
-      await persistState(`已删除车辆「${vName}」${boundRoutes.length ? `（已清空 ${boundRoutes.length} 条常规线路的指定车辆）` : ''}`);
+      await persistState(
+        `已删除车辆「${vName}」${boundRoutes.length ? `（已清空 ${boundRoutes.length} 条常规线路的指定车辆）` : ''}`,
+        ['vehicles', 'regularRoutes']
+      );
     }
 
     function renderVehicleBox() {
@@ -1649,20 +1667,20 @@
       nameInput.value = '';
       const autoTimeEl = document.getElementById('newRegAutoSendTime');
       if (autoTimeEl) delete autoTimeEl.dataset.userEdited;
-      await persistState(`已新增常规线路「${lineName}」`);
+      await persistState(`已新增常规线路「${lineName}」`, ['regularRoutes']);
     }
 
     async function deleteRegularRoute(regId) {
       state.regularRoutes = (state.regularRoutes || []).filter(r => r.id !== regId);
       expandedRegularIds.delete(regId);
-      await persistState('已删除该常规线路');
+      await persistState('已删除该常规线路', ['regularRoutes']);
     }
 
     async function removeMemberFromRegularRoute(regId, stopIdx) {
       const reg = (state.regularRoutes || []).find(r => r.id === regId);
       if (!reg || !reg.stops || !reg.stops[stopIdx]) return;
       reg.stops.splice(stopIdx, 1);
-      await persistState('已从常规线路移出该会员');
+      await persistState('已从常规线路移出该会员', ['regularRoutes']);
     }
 
     async function moveRegularStop(regId, idx, delta) {
@@ -1673,7 +1691,7 @@
       const tmp = reg.stops[idx];
       reg.stops[idx] = reg.stops[target];
       reg.stops[target] = tmp;
-      await persistState('已调整常规线路会员顺序');
+      await persistState('已调整常规线路会员顺序', ['regularRoutes']);
     }
 
     async function updateRegularRouteField(regId, field, value) {
@@ -1696,7 +1714,7 @@
         tripType: '已更新线路类型',
         lineName: '已更新线路名称'
       };
-      await persistState(msgMap[field] || '已更新常规线路配置');
+      await persistState(msgMap[field] || '已更新常规线路配置', ['regularRoutes']);
     }
 
     async function addMemberToRegularRoute(regId, memberId) {
@@ -1718,7 +1736,7 @@
         addedAt: new Date().toISOString()
       });
       expandedRegularIds.add(reg.id);
-      await persistState(`已将 ${m.name} 加入常规线路「${reg.lineName}」`);
+      await persistState(`已将 ${m.name} 加入常规线路「${reg.lineName}」`, ['regularRoutes']);
     }
 
     async function handleDropToRegularRoute(e, regId) {
@@ -1975,7 +1993,7 @@
       );
       if (foundIdx >= 0) st.selectedDestIdx = String(foundIdx);
 
-      await persistState(`已将「${dName}」加入常用目的地清单`);
+      await persistState(`已将「${dName}」加入常用目的地清单`, ['savedDestinations']);
     }
 
     function renderResourceSelectors(editOrderId = '', currentV = '', currentD = '') {
@@ -2103,7 +2121,7 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label>搜索常用目的地（50个预设已清空，可搜已保存点）</label>
+                <label>搜索常用目的地（可搜已保存点）</label>
                 <input class="input input-sm" id="destSearch_${sIdx}" value="${escapeAttr(st.searchKw || '')}" placeholder="输入关键词搜索常用目的地清单..." oninput="onTempStopSearchInput(${sIdx}, this.value)" />
               </div>
               <div class="form-group">
@@ -2314,7 +2332,7 @@
 
       state.notificationSeq = (state.notificationSeq || 0) + 1;
       resetTempOrderForm();
-      await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送多站点临时订单并通知司机');
+      await persistState(editId ? '已修改订单并通知司机刷新路线' : '已发送多站点临时订单并通知司机', ['orders', 'notificationSeq']);
     }
 
     function openOrderForEdit(orderId) {
@@ -2340,7 +2358,7 @@
       if (document.getElementById('editingOrderId')?.value === orderId) {
         resetTempOrderForm();
       }
-      await persistState(`已删除订单「${ord.lineName}」，车辆与司机已释放为空闲`);
+      await persistState(`已删除订单「${ord.lineName}」，车辆与司机已释放为空闲`, ['orders', 'notificationSeq']);
     }
 
     async function autoSaveOrderTimes(orderId, field) {
@@ -2378,7 +2396,7 @@
       } else if (startIso && !endIso && ord.status === 'ASSIGNED') {
         ord.status = 'IN_PROGRESS';
       }
-      await persistState(`已自动保存「${ord.lineName}」的订单起止时间`);
+      await persistState(`已自动保存「${ord.lineName}」的订单起止时间`, ['orders']);
     }
 
     function renderStopsStatusChips(order) {
@@ -2575,7 +2593,7 @@
       const beforeLen = reg.stops.length;
       reg.stops = reg.stops.filter(s => s.memberId !== memberId);
       if (reg.stops.length !== beforeLen) {
-        await persistState(`已从「${reg.lineName}」移出该会员`);
+        await persistState(`已从「${reg.lineName}」移出该会员`, ['regularRoutes']);
       }
     }
 
@@ -2674,7 +2692,7 @@
         }
         if (!isActiveAdminEmail(signedInEmail)) {
           await auth.signOut();
-          errEl.textContent = '该邮箱不在已启用的管理员白名单中，禁止登录。';
+          errEl.textContent = '该邮箱不在已启用的管理员名单中，禁止登录。';
           return;
         }
       } catch (err) {
@@ -2727,7 +2745,7 @@
           await auth.signOut();
           document.getElementById('authScreen').style.display = 'flex';
           document.getElementById('appShell').style.display = 'none';
-          document.getElementById('authErrorText').textContent = '当前账号不是启用的管理员白名单身份，已自动登出。';
+          document.getElementById('authErrorText').textContent = '当前账号不是启用的管理员身份，已自动登出。';
           return;
         }
 

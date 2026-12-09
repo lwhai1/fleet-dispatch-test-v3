@@ -9,7 +9,6 @@ const FIREBASE_CONFIG = {
   appId: "1:520618259514:web:6e61aecab0d43b9abeb103"
 };
 
-// 已清空 50 个预设地址，调度员可在站点处手动添加并“加入常用目的地清单”
 const PRESET_DESTINATIONS_50 = [];
 
 window.FIREBASE_CONFIG = FIREBASE_CONFIG;

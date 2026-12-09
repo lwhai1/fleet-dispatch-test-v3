@@ -185,6 +185,20 @@
       cursor: pointer;
       flex: 1;
     }
+    .mode-switch-row {
+      margin-top: 10px;
+      text-align: center;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 2px 4px;
+    }
     .error-text { color: #b91c1c; font-size: 13px; margin-top: 8px; min-height: 18px; }
     .toast {
       position: fixed;
@@ -210,7 +224,7 @@
     <div class="auth-card">
       <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">司机端登录</h2>
       <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
-        输入已录入白名单的司机邮箱；若为首次登录，系统将引导您设置自己的密码。
+        输入已录入司机名单的邮箱；若为首次登录，可切换为设置自己的密码。支持与调度员端多窗口/多标签页同时在线。
       </p>
       <form id="driverAuthForm">
         <div class="form-group">
@@ -231,7 +245,10 @@
             <input class="input" type="password" id="dConfirmPwd" placeholder="再次输入密码" />
           </div>
         </div>
-        <button class="btn btn-primary" type="submit" id="dLoginBtn">下一步 / 登录</button>
+        <button class="btn btn-primary" type="submit" id="dLoginBtn">登录</button>
+        <div class="mode-switch-row">
+          <button type="button" class="link-btn" id="toggleFirstPwdModeBtn">首次登录 / 设置新密码</button>
+        </div>
         <div class="error-text" id="dAuthError"></div>
       </form>
     </div>
@@ -264,8 +281,10 @@
   <script>
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
+    const ROLE_APP_NAME = 'fleet_driver_app';
     const ACK_KEY_PREFIX = (SYNC.STORAGE_PREFIX || 'fleet_test_v3_') + 'ack_';
 
+    let firebaseApp = null;
     let auth = null;
     let db = null;
     let dbRef = null;
@@ -275,6 +294,7 @@
     let currentDriverIndex = -1;
     let hasPendingNotification = false;
     let isSubscribed = false;
+    let isSettingFirstPwd = false;
     let toastTimer = null;
 
     function escapeHtml(str) {
@@ -306,9 +326,10 @@
         document.getElementById('dAuthError').textContent = '请先在 firebase-config.js 中填入新建测试项目的真实 Firebase 配置。';
         return false;
       }
-      if (!firebase.apps.length) firebase.initializeApp(cfg);
-      auth = firebase.auth();
-      db = firebase.database();
+      firebaseApp = firebase.apps.find(a => a.name === ROLE_APP_NAME)
+        || firebase.initializeApp(cfg, ROLE_APP_NAME);
+      auth = firebaseApp.auth();
+      db = firebaseApp.database();
       dbRef = db.ref(DB_ROOT_PATH);
       return true;
     }
@@ -365,14 +386,21 @@
       if (msg) showToast(msg);
     }
 
-    async function saveDriverOrderNode(orderIndex, orderObj, msg) {
-      if (orderIndex < 0 || !orderObj) return;
+    async function saveDriverOrderNode(orderId, updaterFn, msg) {
+      const latestState = await loadCloudState();
+      state = latestState;
+      const orders = state.orders || [];
+      const ordIdx = orders.findIndex(o => o && o.id === orderId);
+      if (ordIdx < 0) return showToast('未找到对应订单');
+      const ord = orders[ordIdx];
+      const shouldSave = updaterFn(ord);
+      if (shouldSave === false) return;
       const now = new Date().toISOString();
-      orderObj.updatedAt = now;
-      if (currentDriver?.email && !orderObj.assignedDriverEmail) {
-        orderObj.assignedDriverEmail = currentDriver.email;
+      ord.updatedAt = now;
+      if (currentDriver?.email && !ord.assignedDriverEmail) {
+        ord.assignedDriverEmail = currentDriver.email;
       }
-      await dbRef.child(`orders/${orderIndex}`).update(orderObj);
+      await dbRef.child(`orders/${ordIdx}`).set(ord);
       await dbRef.child('updatedAt').set(now);
       renderWorkspace();
       if (msg) showToast(msg);
@@ -424,42 +452,48 @@
     }
 
     async function startOrder(orderId) {
-      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
-      if (!ord || ordIdx < 0 || ord.status === 'COMPLETED') return;
-      const now = new Date().toISOString();
-      ord.status = 'IN_PROGRESS';
-      if (!ord.startedAt) ord.startedAt = now;
-      await saveDriverOrderNode(ordIdx, ord, '订单已开始（进行中），已记录开始时间');
+      const { order } = findOrderEntryById(orderId);
+      if (!order || order.status === 'COMPLETED') return;
+      await saveDriverOrderNode(orderId, (ord) => {
+        if (ord.status === 'COMPLETED') return false;
+        const now = new Date().toISOString();
+        ord.status = 'IN_PROGRESS';
+        if (!ord.startedAt) ord.startedAt = now;
+        return true;
+      }, '订单已开始（进行中），已记录开始时间');
     }
 
     async function completeOrder(orderId) {
-      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
-      if (!ord || ordIdx < 0) return;
-      const now = new Date().toISOString();
-      if (!ord.startedAt) ord.startedAt = ord.createdAt || now;
-      ord.status = 'COMPLETED';
-      ord.completedAt = now;
-      await saveDriverOrderNode(ordIdx, ord, '订单已完成，已记录起止时间并释放车辆/司机');
+      const { order } = findOrderEntryById(orderId);
+      if (!order) return;
+      await saveDriverOrderNode(orderId, (ord) => {
+        const now = new Date().toISOString();
+        if (!ord.startedAt) ord.startedAt = ord.createdAt || now;
+        ord.status = 'COMPLETED';
+        ord.completedAt = now;
+        return true;
+      }, '订单已完成，已记录起止时间并释放车辆/司机');
     }
 
     async function toggleStopFlag(orderId, stopIdx, field) {
-      const { index: ordIdx, order: ord } = findOrderEntryById(orderId);
-      if (!ord || ordIdx < 0 || !ord.stops || !ord.stops[stopIdx]) return;
-      if (ord.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
-      const st = ord.stops[stopIdx];
-      const nextVal = !st[field];
-      st[field] = nextVal;
-      st.updatedAt = new Date().toISOString();
-      if (field === 'pickedUp') {
-        st.pickedUpAt = nextVal ? st.updatedAt : '';
-      }
-      await saveDriverOrderNode(
-        ordIdx,
-        ord,
-        field === 'pickedUp'
-          ? (nextVal ? `已确认「${st.name}」已接送，调度端已同步` : `已取消「${st.name}」已接送状态`)
-          : '已更新送餐状态'
-      );
+      const { order } = findOrderEntryById(orderId);
+      if (!order || !order.stops || !order.stops[stopIdx]) return;
+      if (order.status === 'COMPLETED') return showToast('订单已完成，不可修改站点');
+      const targetName = order.stops[stopIdx].name;
+      let nextVal = false;
+      await saveDriverOrderNode(orderId, (ord) => {
+        if (ord.status === 'COMPLETED' || !ord.stops || !ord.stops[stopIdx]) return false;
+        const st = ord.stops[stopIdx];
+        nextVal = !st[field];
+        st[field] = nextVal;
+        st.updatedAt = new Date().toISOString();
+        if (field === 'pickedUp') {
+          st.pickedUpAt = nextVal ? st.updatedAt : '';
+        }
+        return true;
+      }, field === 'pickedUp'
+        ? (nextVal ? `已确认「${targetName}」已接送，调度端已同步` : `已取消「${targetName}」已接送状态`)
+        : '已更新送餐状态');
     }
 
     function buildTelHref(phone) {
@@ -549,6 +583,22 @@
       `;
     }
 
+    function setFirstPwdMode(enabled) {
+      isSettingFirstPwd = Boolean(enabled);
+      document.getElementById('firstTimePwdGroup').style.display = isSettingFirstPwd ? 'block' : 'none';
+      document.getElementById('existingPwdGroup').style.display = isSettingFirstPwd ? 'none' : 'block';
+      document.getElementById('dPassword').required = !isSettingFirstPwd;
+      document.getElementById('dNewPwd').required = isSettingFirstPwd;
+      document.getElementById('dConfirmPwd').required = isSettingFirstPwd;
+      document.getElementById('dLoginBtn').textContent = isSettingFirstPwd ? '设置密码并登录' : '登录';
+      document.getElementById('toggleFirstPwdModeBtn').textContent = isSettingFirstPwd ? '返回普通密码登录' : '首次登录 / 设置新密码';
+      document.getElementById('dAuthError').textContent = '';
+    }
+
+    document.getElementById('toggleFirstPwdModeBtn').addEventListener('click', () => {
+      setFirstPwdMode(!isSettingFirstPwd);
+    });
+
     document.getElementById('driverAuthForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('dAuthError');
@@ -558,13 +608,11 @@
 
       const email = document.getElementById('dEmail').value.trim().toLowerCase();
       const pwd = document.getElementById('dPassword').value;
-      const firstBox = document.getElementById('firstTimePwdGroup');
-      const isSettingFirstPwd = firstBox.style.display !== 'none';
 
       btn.disabled = true;
       btn.textContent = '验证中...';
       try {
-        if (!isSettingFirstPwd && pwd) {
+        if (!isSettingFirstPwd) {
           const cred = await auth.signInWithEmailAndPassword(email, pwd);
           const signedEmail = (cred.user?.email || email).trim().toLowerCase();
           state = await loadCloudState();
@@ -573,7 +621,7 @@
           currentDriver = entry.driver;
           if (!currentDriver) {
             await auth.signOut();
-            errEl.textContent = '该邮箱未录入司机白名单，请联系调度员添加。';
+            errEl.textContent = '该邮箱未录入司机名单，请联系调度员添加。';
             return;
           }
           if (currentDriver.active === false) {
@@ -582,14 +630,6 @@
             return;
           }
           await markCurrentDriverPasswordSet('已登录司机端');
-          return;
-        }
-
-        if (!isSettingFirstPwd) {
-          errEl.textContent = '请输入密码；若为白名单首次登录且尚未设密，请点击下方“设置密码并登录”。';
-          firstBox.style.display = 'block';
-          document.getElementById('existingPwdGroup').style.display = 'none';
-          btn.textContent = '设置密码并登录';
           return;
         }
 
@@ -607,7 +647,7 @@
           currentDriver = entry.driver;
           if (!currentDriver || currentDriver.active === false) {
             await auth.signOut();
-            errEl.textContent = '该邮箱不在已启用的司机白名单中。';
+            errEl.textContent = '该邮箱不在已启用的司机名单中。';
             return;
           }
           await markCurrentDriverPasswordSet('密码设置成功，已登录司机端');
@@ -620,7 +660,7 @@
             currentDriver = entry.driver;
             if (!currentDriver || currentDriver.active === false) {
               await auth.signOut();
-              errEl.textContent = '该邮箱不在已启用的司机白名单中。';
+              errEl.textContent = '该邮箱不在已启用的司机名单中。';
               return;
             }
             await markCurrentDriverPasswordSet('已登录司机端');
@@ -632,7 +672,7 @@
         errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || err?.message || '认证错误') + '）。';
       } finally {
         btn.disabled = false;
-        btn.textContent = firstBox.style.display !== 'none' ? '设置密码并登录' : '下一步 / 登录';
+        btn.textContent = isSettingFirstPwd ? '设置密码并登录' : '登录';
       }
     });
 
@@ -666,6 +706,7 @@
 
     (function initAuth() {
       if (!ensureFirebaseReady()) return;
+      setFirstPwdMode(false);
       auth.onAuthStateChanged(async (user) => {
         currentUser = user || null;
         if (!user) {
@@ -693,7 +734,7 @@
           await auth.signOut();
           document.getElementById('driverAuthScreen').style.display = 'flex';
           document.getElementById('driverAppShell').style.display = 'none';
-          document.getElementById('dAuthError').textContent = '该邮箱不在已启用的司机白名单中，无法登录司机端。';
+          document.getElementById('dAuthError').textContent = '该邮箱不在已启用的司机名单中，无法登录司机端。';
           return;
         }
         document.getElementById('driverAuthScreen').style.display = 'none';
