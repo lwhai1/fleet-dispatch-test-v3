@@ -21,6 +21,7 @@ window.FleetTestSync = {
   STORAGE_PREFIX: "fleet_test_v3_",
   DEFAULT_STATE: {
     vehicles: ["1号车", "2号车", "3号车", "4号车", "5号车", "6号车"],
+    vehicleInfos: {},
     admins: [
       { id: "adm-1", name: "系统管理员", email: "lwhai1@gmail.com", active: true }
     ],
