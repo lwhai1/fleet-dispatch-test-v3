@@ -414,11 +414,15 @@
         state.drivers[currentDriverIndex].passwordSet = true;
       }
       const now = new Date().toISOString();
-      await dbRef.child(`drivers/${currentDriverIndex}`).update({
-        passwordSet: true,
-        lastLoginAt: now,
-        updatedAt: now
-      });
+      try {
+        await dbRef.child(`drivers/${currentDriverIndex}`).update({
+          passwordSet: true,
+          lastLoginAt: now,
+          updatedAt: now
+        });
+      } catch (permErr) {
+        console.warn('Update driver passwordSet flag skipped/denied by RTDB rules:', permErr);
+      }
       renderWorkspace();
       if (msg) showToast(msg);
     }
@@ -682,16 +686,23 @@
 
         btn.textContent = '设置中...';
         try {
-          state = await loadCloudState();
-          const preEntry = findDriverEntryByPhone(phone);
-          if (!preEntry.driver) {
-            errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
-            return;
+          try {
+            state = await loadCloudState();
+            const preEntry = findDriverEntryByPhone(phone);
+            if (state && Array.isArray(state.drivers) && state.drivers.length > 0) {
+              if (!preEntry.driver) {
+                errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
+                return;
+              }
+              if (preEntry.driver.active === false) {
+                errEl.textContent = '该司机账号已停用，请联系调度员。';
+                return;
+              }
+            }
+          } catch (preLoadErr) {
+            // If unauthenticated read is denied by RTDB rules, proceed to createUserWithEmailAndPassword
           }
-          if (preEntry.driver.active === false) {
-            errEl.textContent = '该司机账号已停用，请联系调度员。';
-            return;
-          }
+
           await auth.createUserWithEmailAndPassword(authEmail, p1);
           state = await loadCloudState();
           const entry = findDriverEntryByPhone(phone);
