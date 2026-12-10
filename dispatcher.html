@@ -690,7 +690,6 @@
         <button class="btn" type="button" onclick="toggleBox('vehicleBox')">车辆管理</button>
         <button class="btn" type="button" onclick="toggleBox('destManageBox')">常用目的地管理</button>
         <button class="btn" type="button" onclick="toggleBox('regEditorBox')">常规线路管理</button>
-        <a class="btn" href="./driver.html" target="_blank" rel="noopener noreferrer">打开司机端</a>
         <button class="btn btn-primary" type="button" onclick="manualRefreshAndCheckAuto()">刷新状态</button>
         <button class="btn" type="button" onclick="changeDispatcherPassword()">修改密码</button>
         <button class="btn" type="button" onclick="logoutDispatcher()">退出登录</button>
@@ -1019,6 +1018,31 @@
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
           <button class="btn" type="button" onclick="closeVehicleInfoModal()">取消</button>
           <button class="btn btn-primary" type="submit">保存车辆信息</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 调度员修改密码弹窗 -->
+  <div class="modal-backdrop" id="changePwdModal" onclick="if(event.target===this) closeChangePwdModal()">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:16px;">修改调度员登录密码</strong>
+        <button class="btn" type="button" style="padding:3px 8px;font-size:12px;" onclick="closeChangePwdModal()">关闭</button>
+      </div>
+      <form id="changePwdForm" onsubmit="submitChangeDispatcherPassword(event)">
+        <div class="form-group">
+          <label for="dispNewPwd1">新密码（至少 6 位）*</label>
+          <input type="password" class="input" id="dispNewPwd1" required minlength="6" autocomplete="new-password" placeholder="请输入新密码" />
+        </div>
+        <div class="form-group">
+          <label for="dispNewPwd2">确认新密码 *</label>
+          <input type="password" class="input" id="dispNewPwd2" required minlength="6" autocomplete="new-password" placeholder="请再次输入新密码" />
+        </div>
+        <div class="error-text" id="dispChangePwdErr"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+          <button class="btn" type="button" onclick="closeChangePwdModal()">取消</button>
+          <button class="btn btn-primary" type="submit" id="dispChangePwdSubmitBtn">确认修改</button>
         </div>
       </form>
     </div>
@@ -3340,16 +3364,48 @@
       }
     });
 
-    async function changeDispatcherPassword() {
+    function changeDispatcherPassword() {
       if (!currentUser) return;
-      const nextPwd = prompt('请输入新的登录密码（至少 6 位）：');
-      if (nextPwd === null) return;
-      if (nextPwd.length < 6) return showToast('密码至少需要 6 位');
+      document.getElementById('dispNewPwd1').value = '';
+      document.getElementById('dispNewPwd2').value = '';
+      document.getElementById('dispChangePwdErr').textContent = '';
+      document.getElementById('changePwdModal').classList.add('open');
+      setTimeout(() => document.getElementById('dispNewPwd1')?.focus(), 50);
+    }
+
+    function closeChangePwdModal() {
+      document.getElementById('changePwdModal').classList.remove('open');
+    }
+
+    async function submitChangeDispatcherPassword(e) {
+      e.preventDefault();
+      if (!currentUser) return;
+      const errEl = document.getElementById('dispChangePwdErr');
+      const btn = document.getElementById('dispChangePwdSubmitBtn');
+      const p1 = document.getElementById('dispNewPwd1').value;
+      const p2 = document.getElementById('dispNewPwd2').value;
+      errEl.textContent = '';
+
+      if (p1.length < 6) {
+        errEl.textContent = '密码至少需要 6 位字符。';
+        return;
+      }
+      if (p1 !== p2) {
+        errEl.textContent = '两次输入的密码不一致，请重新输入。';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '保存中...';
       try {
-        await currentUser.updatePassword(nextPwd);
+        await currentUser.updatePassword(p1);
+        closeChangePwdModal();
         showToast('密码已修改成功');
       } catch (err) {
-        showToast('修改失败（若登录时间较长请先退出重登）：' + (err?.code || '错误'));
+        errEl.textContent = '修改失败（若登录时间较长请先退出重登）：' + (err?.code || err?.message || '错误');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '确认修改';
       }
     }
 

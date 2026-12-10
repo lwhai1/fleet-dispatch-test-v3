@@ -199,6 +199,26 @@
       text-decoration: underline;
       padding: 2px 4px;
     }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+    }
     .error-text { color: #b91c1c; font-size: 13px; margin-top: 8px; min-height: 18px; }
     .toast {
       position: fixed;
@@ -269,6 +289,31 @@
 
     <div class="container">
       <div id="taskWorkspace"></div>
+    </div>
+  </div>
+
+  <!-- 司机修改密码弹窗 -->
+  <div class="modal-backdrop" id="drvChangePwdModal" onclick="if(event.target===this) closeDrvChangePwdModal()">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:17px;">修改司机登录密码</strong>
+        <button type="button" class="btn" style="padding:4px 9px;font-size:12.5px;" onclick="closeDrvChangePwdModal()">关闭</button>
+      </div>
+      <form id="drvChangePwdForm">
+        <div class="form-group">
+          <label for="drvNewPwd1">新密码（至少 6 位）*</label>
+          <input type="password" class="input" id="drvNewPwd1" required minlength="6" autocomplete="new-password" placeholder="请输入新密码" />
+        </div>
+        <div class="form-group">
+          <label for="drvNewPwd2">确认新密码 *</label>
+          <input type="password" class="input" id="drvNewPwd2" required minlength="6" autocomplete="new-password" placeholder="请再次输入新密码" />
+        </div>
+        <div class="error-text" id="drvChangePwdErr"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="button" class="btn" style="flex:1;padding:11px;" onclick="closeDrvChangePwdModal()">取消</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;padding:11px;" id="drvChangePwdSubmitBtn">确认修改</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -754,16 +799,48 @@
       acknowledgeAndRefresh();
     });
 
-    document.getElementById('changePwdBtn').addEventListener('click', async () => {
+    function closeDrvChangePwdModal() {
+      document.getElementById('drvChangePwdModal').classList.remove('open');
+    }
+
+    document.getElementById('changePwdBtn').addEventListener('click', () => {
       if (!currentUser) return;
-      const nextPwd = prompt('请输入新的登录密码（至少 6 位）：');
-      if (!nextPwd) return;
-      if (nextPwd.length < 6) return showToast('密码至少需要 6 位');
+      document.getElementById('drvNewPwd1').value = '';
+      document.getElementById('drvNewPwd2').value = '';
+      document.getElementById('drvChangePwdErr').textContent = '';
+      document.getElementById('drvChangePwdModal').classList.add('open');
+      setTimeout(() => document.getElementById('drvNewPwd1')?.focus(), 50);
+    });
+
+    document.getElementById('drvChangePwdForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const errEl = document.getElementById('drvChangePwdErr');
+      const btn = document.getElementById('drvChangePwdSubmitBtn');
+      const p1 = document.getElementById('drvNewPwd1').value;
+      const p2 = document.getElementById('drvNewPwd2').value;
+      errEl.textContent = '';
+
+      if (p1.length < 6) {
+        errEl.textContent = '密码至少需要 6 位字符。';
+        return;
+      }
+      if (p1 !== p2) {
+        errEl.textContent = '两次输入的密码不一致，请重新输入。';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '保存中...';
       try {
-        await currentUser.updatePassword(nextPwd);
+        await currentUser.updatePassword(p1);
+        closeDrvChangePwdModal();
         showToast('密码已修改成功');
       } catch (err) {
-        showToast('修改失败（若登录时间较长请先退出重登）：' + (err?.code || '错误'));
+        errEl.textContent = '修改失败（若登录时间较长请先退出重登）：' + (err?.code || err?.message || '错误');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '确认修改';
       }
     });
 
