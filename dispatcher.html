@@ -758,10 +758,10 @@
               <div id="adminWhitelistList"></div>
             </div>
             <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;">
-              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机名单（司机首次登录设密码）</div>
+              <div style="font-weight:700;font-size:13px;margin-bottom:6px;">司机名单（司机手机号登录 · 首次登录设密码）</div>
               <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
                 <input class="input input-sm" id="newDriverName" placeholder="司机姓名" style="width:90px;" />
-                <input class="input input-sm" type="email" id="newDriverEmail" placeholder="司机邮箱" style="flex:1;min-width:140px;" />
+                <input class="input input-sm" type="tel" id="newDriverPhone" placeholder="司机手机号（如 713-555-0101）" style="flex:1;min-width:150px;" />
                 <button class="btn btn-primary" type="button" onclick="addWhitelistDriver()">添加</button>
               </div>
               <div id="driverWhitelistList"></div>
@@ -991,6 +991,7 @@
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
     const ROLE_APP_NAME = 'fleet_dispatcher_app';
+    const DRIVER_AUTH_DOMAIN = 'driver.local';
     const INITIAL_PRESET_DESTINATIONS = [];
 
     let firebaseApp = null;
@@ -1014,6 +1015,15 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
     function escapeAttr(str) { return escapeHtml(str); }
+
+    function normalizePhoneDigits(phone) {
+      return String(phone || '').replace(/\D/g, '');
+    }
+
+    function phoneToAuthEmail(phone) {
+      const digits = normalizePhoneDigits(phone);
+      return digits ? `${digits}@${DRIVER_AUTH_DOMAIN}` : '';
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -1159,7 +1169,13 @@
 
     function isDriverEmail(email) {
       const norm = String(email || '').trim().toLowerCase();
-      return (state?.drivers || []).some(d => String(d.email || '').trim().toLowerCase() === norm);
+      if (!norm) return false;
+      if (norm.endsWith(`@${DRIVER_AUTH_DOMAIN}`)) return true;
+      return (state?.drivers || []).some(d => {
+        const legacyEmail = String(d.email || '').trim().toLowerCase();
+        const mappedEmail = phoneToAuthEmail(d.phone).toLowerCase();
+        return (legacyEmail && legacyEmail === norm) || (mappedEmail && mappedEmail === norm);
+      });
     }
 
     async function loadCloudState() {
@@ -1191,7 +1207,6 @@
 
     function createOrderFromRegularRoute(reg, targetDate, manual = false) {
       const memberMap = new Map((state.members || []).map(m => [m.id, m]));
-      // 过滤掉标记为“暂停”的长者，不发送到司机端订单中
       const activeStops = (reg.stops || []).filter(s => !s.paused);
       const mappedStops = activeStops.map(s => {
         const mem = memberMap.get(s.memberId);
@@ -1387,7 +1402,6 @@
       if (editId) {
         const idx = state.members.findIndex(x => x.id === editId);
         if (idx !== -1) state.members[idx] = payload;
-        // 同步更新常规线路中的会员编号与基础字段
         (state.regularRoutes || []).forEach(r => {
           (r.stops || []).forEach(s => {
             if (s.memberId === editId) {
@@ -1451,7 +1465,6 @@
       const c0Lower = (firstCols[0] || '').toLowerCase();
       const c1Lower = (firstCols[1] || '').toLowerCase();
 
-      // 判断是否包含表头，并自动兼容新格式（含“会员编号”）与旧格式（无“会员编号”）
       const hasHeader = c0Lower.includes('编号') || c0Lower.includes('member') || c0Lower.includes('id')
         || c0Lower.includes('姓名') || c0Lower === 'name'
         || c1Lower.includes('姓名') || c1Lower === 'name';
@@ -1567,18 +1580,22 @@
 
     async function addWhitelistDriver() {
       const name = document.getElementById('newDriverName').value.trim();
-      const email = document.getElementById('newDriverEmail').value.trim().toLowerCase();
-      if (!name || !email) return showToast('请输入司机姓名与邮箱');
-      if (state.drivers.some(d => (d.email || '').toLowerCase() === email)) return showToast('该司机邮箱已存在');
+      const phone = document.getElementById('newDriverPhone').value.trim();
+      const digits = normalizePhoneDigits(phone);
+      if (!name || !digits) return showToast('请输入司机姓名与有效手机号');
+      if (state.drivers.some(d => normalizePhoneDigits(d.phone) === digits)) {
+        return showToast('该司机手机号已存在');
+      }
       state.drivers.push({
         id: 'drv-' + Date.now(),
         name,
-        email,
+        phone,
+        email: '',
         active: true,
         passwordSet: false
       });
       document.getElementById('newDriverName').value = '';
-      document.getElementById('newDriverEmail').value = '';
+      document.getElementById('newDriverPhone').value = '';
       await persistState('已新增司机（司机首次登录时设置密码）', ['drivers']);
     }
 
@@ -1587,10 +1604,13 @@
       if (!d) return;
       const nextName = prompt('修改司机姓名：', d.name || '');
       if (nextName === null) return;
-      const nextEmail = prompt('修改司机登录邮箱：', d.email || '');
-      if (nextEmail === null) return;
+      const nextPhone = prompt('修改司机手机号：', d.phone || '');
+      if (nextPhone === null) return;
       if (nextName.trim()) d.name = nextName.trim();
-      if (nextEmail.trim()) d.email = nextEmail.trim().toLowerCase();
+      const nextDigits = normalizePhoneDigits(nextPhone);
+      if (nextDigits) {
+        d.phone = nextPhone.trim();
+      }
       sortRegularRoutesByDriverInitials();
       await persistState('已更新司机信息', ['drivers', 'regularRoutes']);
     }
@@ -1624,7 +1644,7 @@
       document.getElementById('driverWhitelistList').innerHTML = (state.drivers || []).map(d => `
         <div class="stop-row">
           <div>
-            <strong>${escapeHtml(d.name)}</strong> · <span>${escapeHtml(d.email || '未填邮箱')}</span>
+            <strong>${escapeHtml(d.name)}</strong> · <span>${escapeHtml(d.phone || '未填手机号')}</span>
             <span class="status-badge ${d.active !== false ? 'st-done' : 'st-progress'}" style="margin-left:6px;">${d.active !== false ? '已启用' : '已停用'}</span>
             <span class="status-badge st-assigned" style="margin-left:4px;">${d.passwordSet ? '已设密' : '待首次设密'}</span>
           </div>
@@ -1661,7 +1681,6 @@
 
       state.vehicles[idx] = newName;
 
-      // 迁移车辆保养信息
       state.vehicleInfos = state.vehicleInfos || {};
       if (state.vehicleInfos[oldName]) {
         state.vehicleInfos[newName] = state.vehicleInfos[oldName];

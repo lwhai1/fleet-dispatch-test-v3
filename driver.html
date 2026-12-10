@@ -224,12 +224,12 @@
     <div class="auth-card">
       <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">司机端登录</h2>
       <p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5;">
-        输入已录入司机名单的邮箱；若为首次登录，可切换为设置自己的密码。支持与调度员端多窗口/多标签页同时在线。
+        输入已录入司机名单的手机号；若为首次登录，可切换为设置自己的密码。支持与调度员端多窗口/多标签页同时在线。
       </p>
       <form id="driverAuthForm">
         <div class="form-group">
-          <label for="dEmail">司机登录邮箱</label>
-          <input class="input" type="email" id="dEmail" required autocomplete="username" placeholder="driver1@test-dispatch.local" />
+          <label for="dPhone">司机手机号</label>
+          <input class="input" type="tel" id="dPhone" required autocomplete="tel" placeholder="例如：713-555-0101" />
         </div>
         <div id="existingPwdGroup" class="form-group">
           <label for="dPassword">登录密码</label>
@@ -282,6 +282,7 @@
     const SYNC = window.FleetTestSync || {};
     const DB_ROOT_PATH = SYNC.DB_ROOT_PATH || 'dispatchTestSystemV3';
     const ROLE_APP_NAME = 'fleet_driver_app';
+    const DRIVER_AUTH_DOMAIN = 'driver.local';
     const ACK_KEY_PREFIX = (SYNC.STORAGE_PREFIX || 'fleet_test_v3_') + 'ack_';
 
     let firebaseApp = null;
@@ -303,6 +304,15 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
     function escapeAttr(str) { return escapeHtml(str); }
+
+    function normalizePhoneDigits(phone) {
+      return String(phone || '').replace(/\D/g, '');
+    }
+
+    function phoneToAuthEmail(phone) {
+      const digits = normalizePhoneDigits(phone);
+      return digits ? `${digits}@${DRIVER_AUTH_DOMAIN}` : '';
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -347,12 +357,39 @@
       return normalizeState(snap.val());
     }
 
-    function findDriverEntryByEmail(email) {
-      const norm = String(email || '').trim().toLowerCase();
+    function findDriverEntryByPhone(phone) {
+      const targetDigits = normalizePhoneDigits(phone);
       const drivers = state?.drivers || [];
+      if (!targetDigits) return { index: -1, driver: null };
       for (let i = 0; i < drivers.length; i++) {
         const d = drivers[i];
-        if (d && String(d.email || '').trim().toLowerCase() === norm) {
+        if (d && normalizePhoneDigits(d.phone) === targetDigits) {
+          return { index: i, driver: d };
+        }
+      }
+      return { index: -1, driver: null };
+    }
+
+    function findDriverEntryByAuthEmail(authEmail) {
+      const norm = String(authEmail || '').trim().toLowerCase();
+      const drivers = state?.drivers || [];
+      if (!norm) return { index: -1, driver: null };
+      const localPart = norm.endsWith(`@${DRIVER_AUTH_DOMAIN}`)
+        ? norm.slice(0, -(DRIVER_AUTH_DOMAIN.length + 1))
+        : '';
+      const localDigits = normalizePhoneDigits(localPart);
+
+      for (let i = 0; i < drivers.length; i++) {
+        const d = drivers[i];
+        if (!d) continue;
+        const dDigits = normalizePhoneDigits(d.phone);
+        const mappedEmail = phoneToAuthEmail(d.phone).toLowerCase();
+        const legacyEmail = String(d.email || '').trim().toLowerCase();
+        if (
+          (mappedEmail && mappedEmail === norm) ||
+          (legacyEmail && legacyEmail === norm) ||
+          (localDigits && dDigits && localDigits === dDigits)
+        ) {
           return { index: i, driver: d };
         }
       }
@@ -397,8 +434,8 @@
       if (shouldSave === false) return;
       const now = new Date().toISOString();
       ord.updatedAt = now;
-      if (currentDriver?.email && !ord.assignedDriverEmail) {
-        ord.assignedDriverEmail = currentDriver.email;
+      if (currentDriver?.phone && !ord.assignedDriverPhone) {
+        ord.assignedDriverPhone = currentDriver.phone;
       }
       await dbRef.child(`orders/${ordIdx}`).set(ord);
       await dbRef.child('updatedAt').set(now);
@@ -509,7 +546,7 @@
     function renderWorkspace() {
       if (!state || !currentDriver) return;
       document.getElementById('driverSubInfo').textContent =
-        `${currentDriver.name} · ${currentDriver.email}`;
+        `${currentDriver.name} · ${currentDriver.phone || ''}`;
 
       const workspace = document.getElementById('taskWorkspace');
       const order = getDriverNearestOrder(currentDriver.id);
@@ -606,22 +643,27 @@
       errEl.textContent = '';
       if (!ensureFirebaseReady()) return;
 
-      const email = document.getElementById('dEmail').value.trim().toLowerCase();
+      const phone = document.getElementById('dPhone').value.trim();
+      const authEmail = phoneToAuthEmail(phone);
       const pwd = document.getElementById('dPassword').value;
+
+      if (!authEmail) {
+        errEl.textContent = '请输入有效的司机手机号。';
+        return;
+      }
 
       btn.disabled = true;
       btn.textContent = '验证中...';
       try {
         if (!isSettingFirstPwd) {
-          const cred = await auth.signInWithEmailAndPassword(email, pwd);
-          const signedEmail = (cred.user?.email || email).trim().toLowerCase();
+          await auth.signInWithEmailAndPassword(authEmail, pwd);
           state = await loadCloudState();
-          const entry = findDriverEntryByEmail(signedEmail);
+          const entry = findDriverEntryByPhone(phone);
           currentDriverIndex = entry.index;
           currentDriver = entry.driver;
           if (!currentDriver) {
             await auth.signOut();
-            errEl.textContent = '该邮箱未录入司机名单，请联系调度员添加。';
+            errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
             return;
           }
           if (currentDriver.active === false) {
@@ -640,27 +682,27 @@
 
         btn.textContent = '设置中...';
         try {
-          await auth.createUserWithEmailAndPassword(email, p1);
+          await auth.createUserWithEmailAndPassword(authEmail, p1);
           state = await loadCloudState();
-          const entry = findDriverEntryByEmail(email);
+          const entry = findDriverEntryByPhone(phone);
           currentDriverIndex = entry.index;
           currentDriver = entry.driver;
           if (!currentDriver || currentDriver.active === false) {
             await auth.signOut();
-            errEl.textContent = '该邮箱不在已启用的司机名单中。';
+            errEl.textContent = '该手机号不在已启用的司机名单中。';
             return;
           }
           await markCurrentDriverPasswordSet('密码设置成功，已登录司机端');
         } catch (createErr) {
           if (createErr?.code === 'auth/email-already-in-use') {
-            await auth.signInWithEmailAndPassword(email, p1);
+            await auth.signInWithEmailAndPassword(authEmail, p1);
             state = await loadCloudState();
-            const entry = findDriverEntryByEmail(email);
+            const entry = findDriverEntryByPhone(phone);
             currentDriverIndex = entry.index;
             currentDriver = entry.driver;
             if (!currentDriver || currentDriver.active === false) {
               await auth.signOut();
-              errEl.textContent = '该邮箱不在已启用的司机名单中。';
+              errEl.textContent = '该手机号不在已启用的司机名单中。';
               return;
             }
             await markCurrentDriverPasswordSet('已登录司机端');
@@ -669,7 +711,7 @@
           }
         }
       } catch (err) {
-        errEl.textContent = '登录失败：请检查邮箱或密码（' + (err?.code || err?.message || '认证错误') + '）。';
+        errEl.textContent = '登录失败：请检查手机号或密码（' + (err?.code || err?.message || '认证错误') + '）。';
       } finally {
         btn.disabled = false;
         btn.textContent = isSettingFirstPwd ? '设置密码并登录' : '登录';
@@ -678,8 +720,8 @@
 
     document.getElementById('refreshBtn').addEventListener('click', async () => {
       state = await loadCloudState();
-      if (currentDriver?.email) {
-        const entry = findDriverEntryByEmail(currentDriver.email);
+      if (currentDriver?.phone) {
+        const entry = findDriverEntryByPhone(currentDriver.phone);
         currentDriverIndex = entry.index;
         currentDriver = entry.driver;
       }
@@ -727,14 +769,14 @@
           return;
         }
 
-        const entry = findDriverEntryByEmail(user.email);
+        const entry = findDriverEntryByAuthEmail(user.email);
         currentDriverIndex = entry.index;
         currentDriver = entry.driver;
         if (!currentDriver || currentDriver.active === false) {
           await auth.signOut();
           document.getElementById('driverAuthScreen').style.display = 'flex';
           document.getElementById('driverAppShell').style.display = 'none';
-          document.getElementById('dAuthError').textContent = '该邮箱不在已启用的司机名单中，无法登录司机端。';
+          document.getElementById('dAuthError').textContent = '该账号不在已启用的司机名单中，无法登录司机端。';
           return;
         }
         document.getElementById('driverAuthScreen').style.display = 'none';
@@ -748,7 +790,9 @@
           dbRef.on('value', (snap) => {
             if (!snap.val() || !currentDriver) return;
             state = normalizeState(snap.val());
-            const updatedEntry = findDriverEntryByEmail(currentDriver.email);
+            const updatedEntry = currentDriver.phone
+              ? findDriverEntryByPhone(currentDriver.phone)
+              : findDriverEntryByAuthEmail(user.email);
             if (updatedEntry.driver) {
               currentDriverIndex = updatedEntry.index;
               currentDriver = updatedEntry.driver;

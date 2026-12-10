@@ -26,9 +26,9 @@ window.FleetTestSync = {
       { id: "adm-1", name: "系统管理员", email: "lwhai1@gmail.com", active: true }
     ],
     drivers: [
-      { id: "d1", name: "陈师傅", email: "driver1@test-dispatch.local", active: true, passwordSet: false },
-      { id: "d2", name: "李师傅", email: "driver2@test-dispatch.local", active: true, passwordSet: false },
-      { id: "d3", name: "王师傅", email: "driver3@test-dispatch.local", active: true, passwordSet: false }
+      { id: "d1", name: "陈师傅", phone: "713-555-0101", email: "", active: true, passwordSet: false },
+      { id: "d2", name: "李师傅", phone: "713-555-0102", email: "", active: true, passwordSet: false },
+      { id: "d3", name: "王师傅", phone: "713-555-0103", email: "", active: true, passwordSet: false }
     ],
     members: [],
     savedDestinations: [],
