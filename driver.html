@@ -682,6 +682,16 @@
 
         btn.textContent = '设置中...';
         try {
+          state = await loadCloudState();
+          const preEntry = findDriverEntryByPhone(phone);
+          if (!preEntry.driver) {
+            errEl.textContent = '该手机号未录入司机名单，请联系调度员添加。';
+            return;
+          }
+          if (preEntry.driver.active === false) {
+            errEl.textContent = '该司机账号已停用，请联系调度员。';
+            return;
+          }
           await auth.createUserWithEmailAndPassword(authEmail, p1);
           state = await loadCloudState();
           const entry = findDriverEntryByPhone(phone);
@@ -695,17 +705,21 @@
           await markCurrentDriverPasswordSet('密码设置成功，已登录司机端');
         } catch (createErr) {
           if (createErr?.code === 'auth/email-already-in-use') {
-            await auth.signInWithEmailAndPassword(authEmail, p1);
-            state = await loadCloudState();
-            const entry = findDriverEntryByPhone(phone);
-            currentDriverIndex = entry.index;
-            currentDriver = entry.driver;
-            if (!currentDriver || currentDriver.active === false) {
-              await auth.signOut();
-              errEl.textContent = '该手机号不在已启用的司机名单中。';
-              return;
+            try {
+              await auth.signInWithEmailAndPassword(authEmail, p1);
+              state = await loadCloudState();
+              const entry = findDriverEntryByPhone(phone);
+              currentDriverIndex = entry.index;
+              currentDriver = entry.driver;
+              if (!currentDriver || currentDriver.active === false) {
+                await auth.signOut();
+                errEl.textContent = '该手机号不在已启用的司机名单中。';
+                return;
+              }
+              await markCurrentDriverPasswordSet('已登录司机端');
+            } catch (signInErr) {
+              errEl.textContent = '该手机号已设置过密码，请切换为“返回普通密码登录”输入原有密码。';
             }
-            await markCurrentDriverPasswordSet('已登录司机端');
           } else {
             errEl.textContent = '设置密码失败：' + (createErr?.code || createErr?.message || '认证错误');
           }
