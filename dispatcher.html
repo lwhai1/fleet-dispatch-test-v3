@@ -588,14 +588,35 @@
       padding: 12px;
       margin-bottom: 12px;
     }
-    .vehicle-maint-chip {
-      display: inline-block;
-      margin-top: 3px;
-      font-size: 11.5px;
-      color: #4b5563;
-      background: #f3f4f6;
-      padding: 2px 7px;
-      border-radius: 6px;
+    .vehicle-info-hover-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .vehicle-info-tooltip {
+      display: none;
+      position: fixed;
+      z-index: 95;
+      min-width: 220px;
+      max-width: 320px;
+      background: #111827;
+      color: #f9fafb;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      line-height: 1.55;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      pointer-events: none;
+    }
+    .vehicle-info-tooltip.visible {
+      display: block;
+    }
+    .vehicle-info-tooltip-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: #93c5fd;
+      margin-bottom: 4px;
     }
     .modal-backdrop {
       position: fixed;
@@ -772,7 +793,7 @@
 
         <section class="manager-box" id="vehicleBox" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>车辆名单管理</strong>
+            <strong>车辆管理</strong>
             <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="toggleBox('vehicleBox')">收起</button>
           </div>
           <div style="display:flex;gap:8px;margin-bottom:8px;">
@@ -1003,6 +1024,7 @@
     </div>
   </div>
 
+  <div class="vehicle-info-tooltip" id="vehicleHoverTooltip"></div>
   <div class="toast" id="toast"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1811,35 +1833,68 @@
       );
     }
 
+    function showVehicleInfoTooltip(btnEl, idx) {
+      const tipEl = document.getElementById('vehicleHoverTooltip');
+      if (!tipEl || !btnEl || !state) return;
+      const vName = (state.vehicles || [])[idx];
+      if (!vName) return;
+      const info = (state.vehicleInfos || {})[vName] || {};
+      const lines = [];
+      if (info.lastMaintenanceDate) {
+        lines.push(`<div><strong>上次保养日期：</strong>${escapeHtml(info.lastMaintenanceDate)}</div>`);
+      }
+      if (info.lastMaintenanceMileage) {
+        lines.push(`<div><strong>保养里程读数：</strong>${escapeHtml(info.lastMaintenanceMileage)}</div>`);
+      }
+      if (info.maintenanceNotes) {
+        lines.push(`<div><strong>保养备注：</strong>${escapeHtml(info.maintenanceNotes)}</div>`);
+      }
+      const bodyHtml = lines.length
+        ? lines.join('')
+        : `<div style="color:#d1d5db;">暂无保养与里程记录（点击按钮可录入）</div>`;
+
+      tipEl.innerHTML = `<div class="vehicle-info-tooltip-title">车辆信息 · ${escapeHtml(vName)}</div>${bodyHtml}`;
+      tipEl.classList.add('visible');
+
+      const rect = btnEl.getBoundingClientRect();
+      const tipRect = tipEl.getBoundingClientRect();
+      let top = rect.top - tipRect.height - 8;
+      if (top < 8) {
+        top = rect.bottom + 8;
+      }
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+      tipEl.style.top = `${Math.round(top)}px`;
+      tipEl.style.left = `${Math.round(left)}px`;
+    }
+
+    function hideVehicleInfoTooltip() {
+      const tipEl = document.getElementById('vehicleHoverTooltip');
+      if (tipEl) {
+        tipEl.classList.remove('visible');
+      }
+    }
+
     function renderVehicleBox() {
+      hideVehicleInfoTooltip();
       const listEl = document.getElementById('vehicleManageList');
       if (!listEl || !state) return;
       const { busyVehicles } = getOccupiedResources();
-      const vInfos = state.vehicleInfos || {};
       listEl.innerHTML = (state.vehicles || []).map((v, idx) => {
         const busyOrd = busyVehicles.get(v);
-        const info = vInfos[v] || {};
-        const maintParts = [];
-        if (info.lastMaintenanceDate) maintParts.push(`上次保养：${info.lastMaintenanceDate}`);
-        if (info.lastMaintenanceMileage) maintParts.push(`里程：${info.lastMaintenanceMileage}`);
-        if (info.maintenanceNotes) maintParts.push(info.maintenanceNotes);
-        const maintHtml = maintParts.length
-          ? `<div class="vehicle-maint-chip">🔧 ${escapeHtml(maintParts.join(' · '))}</div>`
-          : '';
         return `
           <div class="stop-row" style="margin-top:0;padding:7px 10px;">
             <div>
-              <div>
-                <strong>🚗 ${escapeHtml(v)}</strong>
-                <span class="status-badge ${busyOrd ? 'st-progress' : 'st-done'}" style="margin-left:6px;">
-                  ${busyOrd ? `占用中（${escapeHtml(busyOrd.lineName)}）` : '空闲'}
-                </span>
-              </div>
-              ${maintHtml}
+              <strong>🚗 ${escapeHtml(v)}</strong>
+              <span class="status-badge ${busyOrd ? 'st-progress' : 'st-done'}" style="margin-left:6px;">
+                ${busyOrd ? `占用中（${escapeHtml(busyOrd.lineName)}）` : '空闲'}
+              </span>
             </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
               <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="renameVehicle(${idx})">改名</button>
-              <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8;" onclick="openVehicleInfoModal(${idx})">车辆信息</button>
+              <span class="vehicle-info-hover-wrap" onmouseenter="showVehicleInfoTooltip(this, ${idx})" onmouseleave="hideVehicleInfoTooltip()">
+                <button class="btn" type="button" style="padding:3px 8px;font-size:11.5px;border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8;" onclick="hideVehicleInfoTooltip(); openVehicleInfoModal(${idx})">车辆信息</button>
+              </span>
               <button class="btn btn-danger" type="button" style="padding:3px 8px;font-size:11.5px;" onclick="deleteVehicle(${idx})" ${busyOrd ? 'disabled title="订单进行中不可删除"' : ''}>删除</button>
             </div>
           </div>
